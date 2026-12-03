@@ -13,13 +13,12 @@ LoneMoves:
 	db 3, FIRE_BLAST
 	db 4, FISSURE
 
-; unique moves for elite 4
-; all trainers in this class are given this move automatically
-; (unrelated to LoneMoves)
+; Per-Pokémon coverage for important trainers. Both slots are zero-based.
 TeamMoves:
-	; trainer, move
-	db LORELEI, BLIZZARD
-	db BRUNO,   FISSURE
-	db AGATHA,  TOXIC
-	db LANCE,   BARRIER
-	db -1 ; end
+	db LORELEI, 4, 2, BLIZZARD
+	db BRUNO,   4, 2, FISSURE
+	db AGATHA,  3, 2, TOXIC
+	db AGATHA,  4, 1, PSYCHIC_M
+	db LANCE,   3, 2, ROCK_SLIDE
+	db LANCE,   4, 2, ICE_BEAM
+	db -1

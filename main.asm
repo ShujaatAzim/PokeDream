@@ -203,6 +203,9 @@ SECTION "Battle Core", ROMX
 INCLUDE "engine/battle/core.asm"
 INCLUDE "engine/battle/effects.asm"
 
+SECTION "Trainer AI Policy", ROMX
+
+INCLUDE "engine/battle/trainer_ai_policy.asm"
 
 SECTION "bank10", ROMX
 

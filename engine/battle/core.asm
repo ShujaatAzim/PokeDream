@@ -336,6 +336,7 @@ MainInBattleLoop:
 	pop af
 	jr nz, MainInBattleLoop ; if the player didn't select a move, jump
 .selectEnemyMove
+	callfar AIPrepareTrainerTurn
 	call SelectEnemyMove
 	ld a, [wLinkState]
 	cp LINK_STATE_BATTLING
@@ -367,6 +368,15 @@ MainInBattleLoop:
 .specialMoveNotUsed
 	callfar SwitchEnemyMon
 .noLinkBattle
+	ld a, [wIsInBattle]
+	cp 2
+	jr nz, .orderMoves
+	ld a, [wLinkState]
+	cp LINK_STATE_BATTLING
+	jr z, .orderMoves
+	callfar AIChooseTrainerAction
+	jr c, .enemyMovesFirst
+.orderMoves
 	ld a, [wPlayerSelectedMove]
 	cp QUICK_ATTACK
 	jr nz, .playerDidNotUseQuickAttack
@@ -413,7 +423,7 @@ MainInBattleLoop:
 .enemyMovesFirst
 	ld a, $1
 	ldh [hWhoseTurn], a
-	callfar TrainerAI
+	callfar AIExecuteTrainerAction
 	jr c, .AIActionUsedEnemyFirst
 	call ExecuteEnemyMove
 	ld a, [wEscapedFromBattle]
@@ -451,8 +461,6 @@ MainInBattleLoop:
 	call DrawHUDsAndHPBars
 	ld a, $1
 	ldh [hWhoseTurn], a
-	callfar TrainerAI
-	jr c, .AIActionUsedPlayerFirst
 	call ExecuteEnemyMove
 	ld a, [wEscapedFromBattle]
 	and a ; was Teleport, Roar, or Whirlwind used to escape from battle?
@@ -460,7 +468,6 @@ MainInBattleLoop:
 	ld a, b
 	and a
 	jp z, HandlePlayerMonFainted
-.AIActionUsedPlayerFirst
 	call HandlePoisonBurnLeechSeed
 	jp z, HandleEnemyMonFainted
 	call DrawHUDsAndHPBars
@@ -903,12 +910,14 @@ ReplaceFaintedEnemyMon:
 	cp LINKBATTLE_RUN
 	ret z
 	call LoadScreenTilesFromBuffer1
+	jr .sendOut
 .notLinkBattle
+	callfar AIChooseForcedReplacement
+.sendOut
 	call EnemySendOut
 	xor a
 	ld [wEnemyMoveNum], a
 	ld [wActionResultOrTookBattleTurn], a
-	ld [wAILayer2Encouragement], a
 	inc a ; reset Z flag
 	ret
 
@@ -1302,8 +1311,6 @@ EnemySendOutFirstMon:
 	ld hl, wPlayerUsedMove
 	ld [hli], a
 	ld [hl], a
-	dec a
-	ld [wAICount], a
 	ld hl, wPlayerBattleStatus1
 	res USING_TRAPPING_MOVE, [hl]
 	hlcoord 18, 0
@@ -1319,6 +1326,15 @@ EnemySendOutFirstMon:
 	ld [wWhichPokemon], a
 	jr .next3
 .next
+	ld hl, wAINextEnemySlot
+	ld a, [hl]
+	ld [hl], 0
+	and a
+	jr z, .firstAvailable
+	dec a
+	ld [wWhichPokemon], a
+	jr .next3
+.firstAvailable
 	ld b, $ff
 .next2
 	inc b
@@ -2959,19 +2975,19 @@ SelectEnemyMove:
 	ld a, $ff
 	jr .done
 .canSelectMove
+	ld a, [wIsInBattle]
+	dec a
+	jr z, .wildMove
+	jpfar AISelectTrainerMove
+.wildMove
 	ld hl, wEnemyMonMoves+1 ; 2nd enemy move
 	ld a, [hld]
 	and a
-	jr nz, .atLeastTwoMovesAvailable
+	jr nz, .chooseRandomMove
 	ld a, [wEnemyDisabledMove]
 	and a
 	ld a, STRUGGLE ; struggle if the only move is disabled
 	jr nz, .done
-.atLeastTwoMovesAvailable
-	ld a, [wIsInBattle]
-	dec a
-	jr z, .chooseRandomMove ; wild encounter
-	callfar AIEnemyTrainerChooseMoves
 .chooseRandomMove
 	push hl
 	call BattleRandom
@@ -3736,6 +3752,7 @@ MonName1Text:
 .playerTurn
 	ld [hl], a
 	ld [wMoveGrammar], a
+	callfar AIObservePlayerAttack
 	call DetermineExclamationPointTextNum
 	ld a, [wMonIsDisobedient]
 	and a
@@ -4689,9 +4706,23 @@ CriticalHitTest:
 	ld hl, wEnemyMovePower
 	ld de, wEnemyBattleStatus2
 .calcCriticalHitProbability
-	ld a, [hld]                  ; read base power from RAM
+	ld a, [hl]
 	and a
-	ret z                        ; do nothing if zero
+	ret z
+	call GetCriticalHitChance
+	call BattleRandom            ; generates a random value, in "a"
+	rlc a
+	rlc a
+	rlc a
+	cp b                         ; check a against calculated crit rate
+	ret nc                       ; no critical hit if no borrow
+	ld a, $1
+	ld [wCriticalHitOrOHKO], a   ; set critical hit flag
+	ret
+
+; B starts at half the user's base Speed. Return the chance out of 256 in B.
+GetCriticalHitChance:
+	dec hl
 	dec hl
 	ld c, [hl]                   ; read move id
 	ld a, [de]
@@ -4723,14 +4754,6 @@ CriticalHitTest:
 	jr nc, .SkipHighCritical
 	ld b, $ff
 .SkipHighCritical
-	call BattleRandom            ; generates a random value, in "a"
-	rlc a
-	rlc a
-	rlc a
-	cp b                         ; check a against calculated crit rate
-	ret nc                       ; no critical hit if no borrow
-	ld a, $1
-	ld [wCriticalHitOrOHKO], a   ; set critical hit flag
 	ret
 
 INCLUDE "data/battle/critical_hit_moves.asm"
@@ -5377,43 +5400,7 @@ AdjustDamageForMoveType:
 .done
 	ret
 
-; function to tell how effective the type of an enemy attack is on the player's current pokemon
-; this doesn't take into account the effects that dual types can have
-; (e.g. 4x weakness / resistance, weaknesses and resistances canceling)
-; the result is stored in [wTypeEffectiveness]
-; as far is can tell, this is only used once in some AI code to help decide which move to use
-AIGetTypeEffectiveness:
-	ld a, [wEnemyMoveType]
-	ld d, a                    ; d = type of enemy move
-	ld hl, wBattleMonType
-	ld b, [hl]                 ; b = type 1 of player's pokemon
-	inc hl
-	ld c, [hl]                 ; c = type 2 of player's pokemon
-	; initialize to neutral effectiveness
-	ld a, $10 ; bug: should be EFFECTIVE (10)
-	ld [wTypeEffectiveness], a
-	ld hl, TypeEffects
-.loop
-	ld a, [hli]
-	cp $ff
-	ret z
-	cp d                      ; match the type of the move
-	jr nz, .nextTypePair1
-	ld a, [hli]
-	cp b                      ; match with type 1 of pokemon
-	jr z, .done
-	cp c                      ; or match with type 2 of pokemon
-	jr z, .done
-	jr .nextTypePair2
-.nextTypePair1
-	inc hl
-.nextTypePair2
-	inc hl
-	jr .loop
-.done
-	ld a, [hl]
-	ld [wTypeEffectiveness], a ; store damage multiplier
-	ret
+INCLUDE "engine/battle/score_enemy_move.asm"
 
 INCLUDE "data/types/type_matchups.asm"
 
@@ -5663,8 +5650,6 @@ ExecuteEnemyMove:
 	cp 4
 	ret nc
 .executeEnemyMove
-	ld hl, wAILayer2Encouragement
-	inc [hl]
 	xor a
 	ld [wMoveMissed], a
 	ld [wMoveDidntMiss], a
@@ -5677,6 +5662,7 @@ ExecuteEnemyMove:
 	ld hl, wEnemyBattleStatus1
 	bit CHARGING_UP, [hl] ; is the enemy charging up for attack?
 	jr nz, EnemyCanExecuteChargingMove ; if so, jump
+	callfar AITrainerSpendPP
 	call GetCurrentMove
 
 CheckIfEnemyNeedsToChargeUp:
@@ -6269,7 +6255,14 @@ LoadEnemyMonData:
 	call AddNTimes
 	ld bc, NUM_MOVES
 	call CopyData
-	jr .loadMovePPs
+	ld hl, wEnemyMon1PP
+	ld a, [wWhichPokemon]
+	ld bc, wEnemyMon2 - wEnemyMon1
+	call AddNTimes
+	ld de, wEnemyMonPP
+	ld bc, NUM_MOVES
+	call CopyData
+	jr .loadBaseStats
 .copyStandardMoves
 ; for a wild mon, first copy default moves from the mon header
 	ld hl, wMonHMoves
@@ -6294,6 +6287,7 @@ LoadEnemyMonData:
 	ld hl, wEnemyMonMoves
 	ld de, wEnemyMonPP - 1
 	predef LoadMovePPs
+.loadBaseStats
 	ld hl, wMonHBaseStats
 	ld de, wEnemyMonBaseStats
 	ld b, NUM_STATS
@@ -6336,7 +6330,10 @@ LoadEnemyMonData:
 	ld [hli], a
 	dec b
 	jr nz, .statModLoop
-	ret
+	ld a, [wIsInBattle]
+	cp 2
+	ret nz
+	jp ApplyEnemyTrainerStatusStats
 
 ; calls BattleTransition to show the battle transition animation and initializes some battle variables
 DoBattleTransitionAndInitBattleVariables:
@@ -6455,6 +6452,24 @@ DoubleOrHalveSelectedStats:
 
 ScrollTrainerPicAfterBattle:
 	jpfar _ScrollTrainerPicAfterBattle
+
+ApplyEnemyTrainerStatusStats:
+	ldh a, [hWhoseTurn]
+	push af
+	call ApplyBurnAndParalysisPenaltiesToEnemy
+	pop af
+	ldh [hWhoseTurn], a
+	ret
+
+AIRecalculateEnemyStats:
+	ld a, [wCalculateWhoseStats]
+	push af
+	ld a, 1
+	ld [wCalculateWhoseStats], a
+	call CalculateModifiedStats
+	pop af
+	ld [wCalculateWhoseStats], a
+	ret
 
 ApplyBurnAndParalysisPenaltiesToPlayer:
 	ld a, $1
@@ -6874,8 +6889,6 @@ InitBattleCommon:
 	xor a
 	ld [wEnemyMonSpecies2], a
 	ldh [hStartTileID], a
-	dec a
-	ld [wAICount], a
 	hlcoord 12, 0
 	predef CopyUncompressedPicToTilemap
 	ld a, $ff

@@ -53,7 +53,7 @@ ReadTrainer:
 .LoopTrainerData
 	ld a, [hli]
 	and a ; have we reached the end of the trainer data?
-	jr z, .FinishUp
+	jp z, .FinishUp
 	ld [wCurPartySpecies], a
 	ld a, ENEMY_PARTY_DATA
 	ld [wMonDataLocation], a
@@ -97,32 +97,42 @@ ReadTrainer:
 	ld [hl], d
 	jr .FinishUp
 .AddTeamMove
-; check if our trainer's team has special moves
-
-; get trainer class number
-	ld a, [wCurOpponent]
-	sub OPP_ID_OFFSET
-	ld b, a
-	ld hl, TeamMoves
-
-; iterate through entries in TeamMoves, checking each for our trainer class
-.IterateTeamMoves
-	ld a, [hli]
-	cp b
-	jr z, .GiveTeamMoves ; is there a match?
-	inc hl ; if not, go to the next entry
-	inc a
-	jr nz, .IterateTeamMoves
-
-; no matches found. is this trainer champion rival?
-	ld a, b
+	ld a, [wTrainerClass]
 	cp RIVAL3
 	jr z, .ChampionRival
-	jr .FinishUp ; nope
-.GiveTeamMoves
-	ld a, [hl]
-	ld [wEnemyMon5Moves + 2], a
-	jr .FinishUp
+	ld b, a
+	ld hl, TeamMoves
+.IterateTeamMoves
+	ld a, [hli]
+	cp $ff
+	jr z, .FinishUp
+	cp b
+	jr z, .GiveTeamMove
+	inc hl
+	inc hl
+	inc hl
+	jr .IterateTeamMoves
+.GiveTeamMove
+	ld a, [hli]
+	ld c, [hl]
+	inc hl
+	ld d, [hl]
+	inc hl
+	push hl
+	push bc
+	push de
+	ld hl, wEnemyMon1Moves
+	ld bc, wEnemyMon2 - wEnemyMon1
+	call AddNTimes
+	pop de
+	pop bc
+	push bc
+	ld b, 0
+	add hl, bc
+	ld [hl], d
+	pop bc
+	pop hl
+	jr .IterateTeamMoves
 .ChampionRival ; give moves to his team
 
 ; pidgeot
@@ -142,6 +152,29 @@ ReadTrainer:
 	ld a, b
 	ld [wEnemyMon6Moves + 2], a
 .FinishUp
+	; Initialize PP after the trainer's move overrides have been applied.
+	ld a, [wEnemyPartyCount]
+	and a
+	jr z, .initInventory
+	ld hl, wEnemyMon1Moves
+.loadPartyPP
+	push af
+	push hl
+	ld de, wEnemyMon1PP - wEnemyMon1Moves - 1
+	add hl, de
+	ld d, h
+	ld e, l
+	pop hl
+	push hl
+	predef LoadMovePPs
+	pop hl
+	ld bc, wEnemyMon2 - wEnemyMon1
+	add hl, bc
+	pop af
+	dec a
+	jr nz, .loadPartyPP
+.initInventory
+	callfar AIInitTrainerInventory
 ; clear wAmountMoneyWon addresses
 	xor a
 	ld de, wAmountMoneyWon

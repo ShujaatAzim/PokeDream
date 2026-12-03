@@ -1332,8 +1332,11 @@ DisableEffect:
 	ld a, [wLinkState]
 	cp LINK_STATE_BATTLING
 	pop hl ; wEnemyMonMoves
-	jr nz, .playerTurnNotLinkBattle
-; .playerTurnLinkBattle
+	jr z, .enemyHasFinitePP
+	ld a, [wIsInBattle]
+	dec a
+	jr z, .wildTarget
+.enemyHasFinitePP
 	push hl
 	ld hl, wEnemyMonPP
 .enemyTurn
@@ -1352,8 +1355,8 @@ DisableEffect:
 	pop hl
 	and a
 	jr z, .pickMoveToDisable ; pick another move if this one had 0 PP
-.playerTurnNotLinkBattle
-; non-link battle enemies have unlimited PP so the previous checks aren't needed
+.wildTarget
+; Wild Pokémon have unlimited PP.
 	call BattleRandom
 	and $7
 	inc a ; 1-8 turns disabled

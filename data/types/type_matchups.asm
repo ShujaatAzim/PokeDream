@@ -4,7 +4,7 @@ TypeEffects:
 	; Format:
 	;   attacker, defender, modifier
 	; Notes:
-	; - Table is scanned top-to-bottom; first match wins.
+	; - Apply each matching entry for the defender's distinct types.
 	; - Missing matchups default to neutral (1x).
 	; ==================================================
 

@@ -1,279 +1,672 @@
-; creates a set of moves that may be used and returns its address in hl
-; unused slots are filled with 0, all used slots may be chosen with equal probability
+; Return the highest-scoring usable moves in wAIMoveChoices, with other slots zero.
+; Set Z if there are no usable moves.
 AIEnemyTrainerChooseMoves:
-	ld a, $a
-	ld hl, wBuffer ; init temporary move selection array. Only the moves with the lowest numbers are chosen in the end
-	ld [hli], a   ; move 1
-	ld [hli], a   ; move 2
-	ld [hli], a   ; move 3
-	ld [hl], a    ; move 4
-	ld a, [wEnemyDisabledMove] ; forbid disabled move (if any)
+	ldh a, [hWhoseTurn]
+	push af
+	ld a, 1
+	ldh [hWhoseTurn], a
+	ld a, [wCriticalHitOrOHKO]
+	push af
+	xor a
+	ld [wCriticalHitOrOHKO], a
+	ld a, [wMoveMissed]
+	push af
+	ld a, [wDamageMultipliers]
+	push af
+	ld a, [wMoveType]
+	push af
+	ld hl, wDamage
+	ld a, [hli]
+	ld b, a
+	ld c, [hl]
+	push bc
+
+	ld hl, wEnemyMoveNum
+	ld de, wAIEnemyMoveBackup
+	ld bc, MOVE_LENGTH
+	call CopyData
+	xor a
+	ld [wMoveMissed], a
+	ld hl, wAIBestMoveScore
+	ld [hli], a
+	ld [hl], a
+	ld hl, wAIBestAttackDamage
+	ld [hli], a
+	ld [hl], a
+	ld [wAIBestAttackCategory], a
+	ld [wAIScoringStatus], a
+	ld hl, wAIMoveDamageValues
+	ld bc, 2 * NUM_MOVES
+	call FillMemory
+	call .clearChoices
+	ld c, 0
+.moveLoop
+	ld b, 0
+	ld hl, wEnemyMonMoves
+	add hl, bc
+	ld a, [hl]
+	and a
+	jr z, .next
+	ld hl, wEnemyMonPP
+	add hl, bc
+	ld b, a
+	ld a, [hl]
+	and $3f
+	jr z, .next
+	ld a, [wEnemyDisabledMove]
 	swap a
 	and $f
-	jr z, .noMoveDisabled
-	ld hl, wBuffer
 	dec a
-	ld c, a
-	ld b, $0
-	add hl, bc    ; advance pointer to forbidden move
-	ld [hl], $50  ; forbid (highly discourage) disabled move
-.noMoveDisabled
-	ld hl, TrainerClassMoveChoiceModifications
-	ld a, [wTrainerClass]
+	cp c
+	jr z, .next
+
+	ld a, c
+	ld [wAIMoveScoreSlot], a
+	ld a, b
+	push bc
+	call .readMove
+	ld a, [wEnemyMovePower]
 	ld b, a
-.loopTrainerClasses
-	dec b
-	jr z, .readTrainerClassData
-.loopTrainerClassData
-	ld a, [hli]
+	; The first pass evaluates attacks. The second evaluates status moves.
+	ld a, [wAIScoringStatus]
 	and a
-	jr nz, .loopTrainerClassData
-	jr .loopTrainerClasses
-.readTrainerClassData
-	ld a, [hl]
+	ld a, b
+	jr nz, .statusPass
 	and a
-	jp z, .useOriginalMoveSet
-	push hl
-.nextMoveChoiceModification
-	pop hl
-	ld a, [hli]
+	jr z, .lowerScore
+	jr .score
+.statusPass
 	and a
-	jr z, .loopFindMinimumEntries
-	push hl
-	ld hl, AIMoveChoiceModificationFunctionPointers
-	dec a
-	add a
-	ld c, a
-	ld b, 0
-	add hl, bc    ; skip to pointer
-	ld a, [hli]   ; read pointer into hl
-	ld h, [hl]
-	ld l, a
-	ld de, .nextMoveChoiceModification  ; set return address
-	push de
-	jp hl         ; execute modification function
-.loopFindMinimumEntries ; all entries will be decremented sequentially until one of them is zero
-	ld hl, wBuffer  ; temp move selection array
-	ld de, wEnemyMonMoves  ; enemy moves
-	ld c, NUM_MOVES
-.loopDecrementEntries
-	ld a, [de]
-	inc de
-	and a
-	jr z, .loopFindMinimumEntries
-	dec [hl]
-	jr z, .minimumEntriesFound
+	jr nz, .lowerScore
+.score
+	callfar AIScoreEnemyMove ; de = score
+	ld hl, wAIBestMoveScore
+	ld a, d
+	cp [hl]
+	jr c, .lowerScore
+	jr nz, .newBest
 	inc hl
-	dec c
-	jr z, .loopFindMinimumEntries
-	jr .loopDecrementEntries
-.minimumEntriesFound
-	ld a, c
-.loopUndoPartialIteration ; undo last (partial) loop iteration
-	inc [hl]
+	ld a, e
+	cp [hl]
+	jr c, .lowerScore
+	jr z, .keepMove
 	dec hl
-	inc a
-	cp NUM_MOVES + 1
-	jr nz, .loopUndoPartialIteration
-	ld hl, wBuffer  ; temp move selection array
-	ld de, wEnemyMonMoves  ; enemy moves
-	ld c, NUM_MOVES
-.filterMinimalEntries ; all minimal entries now have value 1. All other slots will be disabled (move set to 0)
-	ld a, [de]
-	and a
-	jr nz, .moveExisting
+.newBest
+	ld [hl], d
+	inc hl
+	ld [hl], e
+	call .clearChoices
+.keepMove
+	pop bc
+	ld a, b
+	ld b, 0
+	ld hl, wAIMoveChoices
+	add hl, bc
 	ld [hl], a
-.moveExisting
-	ld a, [hl]
-	dec a
-	jr z, .slotWithMinimalValue
-	xor a
-	ld [hli], a     ; disable move slot
 	jr .next
-.slotWithMinimalValue
-	ld a, [de]
-	ld [hli], a     ; enable move slot
+.lowerScore
+	pop bc
 .next
-	inc de
-	dec c
-	jr nz, .filterMinimalEntries
-	ld hl, wBuffer    ; use created temporary array as move set
-	ret
-.useOriginalMoveSet
-	ld hl, wEnemyMonMoves    ; use original move set
-	ret
-
-AIMoveChoiceModificationFunctionPointers:
-	dw AIMoveChoiceModification1
-	dw AIMoveChoiceModification2
-	dw AIMoveChoiceModification3
-	dw AIMoveChoiceModification4 ; unused, does nothing
-
-; discourages moves that cause no damage but only a status ailment if player's mon already has one
-AIMoveChoiceModification1:
-	ld a, [wBattleMonStatus]
-	and a
-	ret z ; return if no status ailment on player's mon
-	ld hl, wBuffer - 1 ; temp move selection array (-1 byte offset)
-	ld de, wEnemyMonMoves ; enemy moves
-	ld b, NUM_MOVES + 1
-.nextMove
-	dec b
-	ret z ; processed all 4 moves
-	inc hl
-	ld a, [de]
-	and a
-	ret z ; no more moves in move set
-	inc de
-	call ReadMove
-	ld a, [wEnemyMovePower]
-	and a
-	jr nz, .nextMove
-	ld a, [wEnemyMoveEffect]
-	push hl
-	push de
-	push bc
-	ld hl, StatusAilmentMoveEffects
-	ld de, 1
-	call IsInArray
-	pop bc
-	pop de
-	pop hl
-	jr nc, .nextMove
-	ld a, [hl]
-	add $5 ; heavily discourage move
-	ld [hl], a
-	jr .nextMove
-
-StatusAilmentMoveEffects:
-	db EFFECT_01 ; unused sleep effect
-	db SLEEP_EFFECT
-	db POISON_EFFECT
-	db PARALYZE_EFFECT
-	db -1 ; end
-
-; slightly encourage moves with specific effects.
-; in particular, stat-modifying moves and other move effects
-; that fall in-between
-AIMoveChoiceModification2:
-	ld a, [wAILayer2Encouragement]
-	cp $1
-	ret nz
-	ld hl, wBuffer - 1 ; temp move selection array (-1 byte offset)
-	ld de, wEnemyMonMoves ; enemy moves
-	ld b, NUM_MOVES + 1
-.nextMove
-	dec b
-	ret z ; processed all 4 moves
-	inc hl
-	ld a, [de]
-	and a
-	ret z ; no more moves in move set
-	inc de
-	call ReadMove
-	ld a, [wEnemyMoveEffect]
-	cp ATTACK_UP1_EFFECT
-	jr c, .nextMove
-	cp BIDE_EFFECT
-	jr c, .preferMove
-	cp ATTACK_UP2_EFFECT
-	jr c, .nextMove
-	cp POISON_EFFECT
-	jr c, .preferMove
-	jr .nextMove
-.preferMove
-	dec [hl] ; slightly encourage this move
-	jr .nextMove
-
-; encourages moves that are effective against the player's mon (even if non-damaging).
-; discourage damaging moves that are ineffective or not very effective against the player's mon,
-; unless there's no damaging move that deals at least neutral damage
-AIMoveChoiceModification3:
-	ld hl, wBuffer - 1 ; temp move selection array (-1 byte offset)
-	ld de, wEnemyMonMoves ; enemy moves
-	ld b, NUM_MOVES + 1
-.nextMove
-	dec b
-	ret z ; processed all 4 moves
-	inc hl
-	ld a, [de]
-	and a
-	ret z ; no more moves in move set
-	inc de
-	call ReadMove
-	push hl
-	push bc
-	push de
-	callfar AIGetTypeEffectiveness
-	pop de
-	pop bc
-	pop hl
-	ld a, [wTypeEffectiveness]
-	cp $10
-	jr z, .nextMove
-	jr c, .notEffectiveMove
-	dec [hl] ; slightly encourage this move
-	jr .nextMove
-.notEffectiveMove ; discourages non-effective moves if better moves are available
-	push hl
-	push de
-	push bc
-	ld a, [wEnemyMoveType]
-	ld d, a
-	ld hl, wEnemyMonMoves  ; enemy moves
-	ld b, NUM_MOVES + 1
-	ld c, $0
-.loopMoves
-	dec b
-	jr z, .done
-	ld a, [hli]
-	and a
-	jr z, .done
-	call ReadMove
-	ld a, [wEnemyMoveEffect]
-	cp SUPER_FANG_EFFECT
-	jr z, .betterMoveFound ; Super Fang is considered to be a better move
-	cp SPECIAL_DAMAGE_EFFECT
-	jr z, .betterMoveFound ; any special damage moves are considered to be better moves
-	cp FLY_EFFECT
-	jr z, .betterMoveFound ; Fly is considered to be a better move
-	ld a, [wEnemyMoveType]
-	cp d
-	jr z, .loopMoves
-	ld a, [wEnemyMovePower]
-	and a
-	jr nz, .betterMoveFound ; damaging moves of a different type are considered to be better moves
-	jr .loopMoves
-.betterMoveFound
-	ld c, a
-.done
+	inc c
 	ld a, c
-	pop bc
-	pop de
-	pop hl
+	cp NUM_MOVES
+	jr nz, .moveLoop
+	ld a, [wAIProbingReserve]
 	and a
-	jr z, .nextMove
-	inc [hl] ; slightly discourage this move
-	jr .nextMove
-AIMoveChoiceModification4:
+	jr nz, .restore
+	ld a, [wAIScoringStatus]
+	and a
+	jr nz, .restore
+	inc a
+	ld [wAIScoringStatus], a
+	ld c, 0
+	jr .moveLoop
+
+.restore
+	ld hl, wAIEnemyMoveBackup
+	ld de, wEnemyMoveNum
+	ld bc, MOVE_LENGTH
+	call CopyData
+	pop bc
+	ld hl, wDamage
+	ld [hl], b
+	inc hl
+	ld [hl], c
+	pop af
+	ld [wMoveType], a
+	pop af
+	ld [wDamageMultipliers], a
+	pop af
+	ld [wMoveMissed], a
+	pop af
+	ld [wCriticalHitOrOHKO], a
+	pop af
+	ldh [hWhoseTurn], a
+
+	ASSERT NUM_MOVES == 4
+	ld hl, wAIMoveChoices
+	ld a, [hli]
+	or [hl]
+	inc hl
+	or [hl]
+	inc hl
+	or [hl]
+	ld hl, wAIMoveChoices
 	ret
 
-ReadMove:
-	push hl
-	push de
-	push bc
+.clearChoices
+	xor a
+	ld hl, wAIMoveChoices
+	ld [hli], a
+	ld [hli], a
+	ld [hli], a
+	ld [hl], a
+	ret
+
+.readMove
 	dec a
 	ld hl, Moves
 	ld bc, MOVE_LENGTH
 	call AddNTimes
 	ld de, wEnemyMoveNum
-	call CopyData
-	pop bc
-	pop de
-	pop hl
+	ld bc, MOVE_LENGTH
+	jp CopyData
+
+; Compact the tied slots so picking among them always takes one draw.
+AISelectTrainerMove:
+	call AIEnemyTrainerChooseMoves
+	ld a, STRUGGLE
+	jr z, .store
+	ld de, wAIMoveChoices
+	ld bc, 0
+.compact
+	ld a, [hli]
+	and a
+	jr z, .next
+	ld a, c
+	ld [de], a
+	inc de
+	inc b
+.next
+	inc c
+	ld a, c
+	cp NUM_MOVES
+	jr nz, .compact
+	ld a, b
+	dec a
+	jr z, .choose
+	call Random
+	ld c, a
+	ld a, b
+	cp 3
+	jr z, .three
+	dec a
+	and c
+	jr .choose
+.three
+	xor a
+	ld b, a
+	ld a, c
+	cp 85
+	jr c, .ordinal
+	inc b
+	cp 170
+	jr c, .ordinal
+	inc b
+.ordinal
+	ld a, b
+.choose
+	ld c, a
+	ld b, 0
+	ld hl, wAIMoveChoices
+	add hl, bc
+	ld a, [hl]
+	ld [wEnemyMoveListIndex], a
+	ld c, a
+	ld hl, wEnemyMonMoves
+	add hl, bc
+	ld a, [hl]
+.store
+	ld [wEnemySelectedMove], a
 	ret
 
-INCLUDE "data/trainers/move_choices.asm"
+; Return the estimated value of a status move in de, in HP.
+; Carry means the move does not need an accuracy check.
+AIGetStatusMoveScore:
+	ld a, [wEnemyMoveEffect]
+	cp HEAL_EFFECT
+	jp z, .heal
+	cp SLEEP_EFFECT
+	jr z, .sleep
+	cp PARALYZE_EFFECT
+	jr z, .paralyze
+	cp POISON_EFFECT
+	jr z, .poison
+	cp CONFUSION_EFFECT
+	jr z, .confuse
+	cp LEECH_SEED_EFFECT
+	jp z, .seed
+	cp HAZE_EFFECT
+	jp z, .haze
+	cp REFLECT_EFFECT
+	jp z, .reflect
+	cp LIGHT_SCREEN_EFFECT
+	jp z, .lightScreen
+	cp SPLASH_EFFECT
+	jp z, .useless
+	cp SWITCH_AND_TELEPORT_EFFECT
+	jp z, .useless
+	cp ATTACK_UP1_EFFECT
+	jr c, .fallback
+	cp EVASION_UP1_EFFECT + 1
+	jp c, .setupOneStage
+	cp ATTACK_UP2_EFFECT
+	jr c, .fallback
+	cp EVASION_UP2_EFFECT + 1
+	jp c, .setupTwoStages
+.fallback
+	ld de, 1 ; use other situational moves mostly as a fallback
+	scf
+	ret
+
+.sleep
+	ld a, [wPlayerBattleStatus2]
+	bit NEEDS_TO_RECHARGE, a ; sleep bypasses both checks in this case
+	jr nz, .halfHPCertain
+	ld a, [wBattleMonStatus]
+	and a
+	jr nz, .useless
+	call .targetInvulnerable
+	jr nz, .useless
+	ld hl, wBattleMonHP
+	call .halfHP
+	and a
+	ret
+.halfHPCertain
+	ld hl, wBattleMonHP
+	call .halfHP
+	scf
+	ret
+.paralyze
+	ld a, [wBattleMonStatus]
+	and a
+	jr nz, .useless
+	ld a, [wEnemyMoveType]
+	cp ELECTRIC
+	jr nz, .quarterHP
+	ld a, GROUND
+	call .targetHasType
+	jr z, .useless
+	jr .quarterHP
+.poison
+	ld a, [wBattleMonStatus]
+	and a
+	jr nz, .useless
+	ld a, POISON
+	call .targetHasType
+	jr z, .useless
+	jr .checkSubstitute
+.confuse
+	ld a, [wPlayerBattleStatus1]
+	bit CONFUSED, a
+	jr nz, .useless
+.checkSubstitute
+	ld a, [wPlayerBattleStatus2]
+	bit HAS_SUBSTITUTE_UP, a
+	jr nz, .useless
+	jr .quarterHP
+.seed
+	ld a, [wPlayerBattleStatus2]
+	bit SEEDED, a
+	jr nz, .useless
+	ld a, GRASS
+	call .targetHasType
+	jr z, .useless
+.quarterHP
+	call .targetInvulnerable
+	jr nz, .useless
+	ld hl, wBattleMonHP
+	call .halfHP
+	srl d
+	rr e
+	and a
+	ret
+.useless
+	ld de, 0
+	scf
+	ret
+
+.setupOneStage
+	sub ATTACK_UP1_EFFECT
+	ld c, 1
+	jp AIGetSetupScore
+.setupTwoStages
+	sub ATTACK_UP2_EFFECT
+	ld c, 2
+	jp AIGetSetupScore
+
+.reflect
+	ld a, [wEnemyBattleStatus3]
+	bit HAS_REFLECT_UP, a
+	jr nz, .useless
+	ld a, 1
+	ld c, 2
+	jp AIGetSetupScore
+.lightScreen
+	ld a, [wEnemyBattleStatus3]
+	bit HAS_LIGHT_SCREEN_UP, a
+	jr nz, .useless
+	ld a, 4
+	ld c, 2
+	jp AIGetSetupScore
+.haze
+	; Do not erase our own useful boosts or cure a status we inflicted.
+	ld a, [wBattleMonStatus]
+	and a
+	jr nz, .useless
+	ld hl, wEnemyMonStatMods
+	ld b, wEnemyMonEvasionMod + 1 - wEnemyMonStatMods
+.ownBoosts
+	ld a, [hli]
+	cp BASE_STAT_LEVEL + 1
+	jr nc, .useless
+	dec b
+	jr nz, .ownBoosts
+	ld hl, wPlayerMonStatMods
+	ld b, wPlayerMonEvasionMod + 1 - wPlayerMonStatMods
+.targetBoosts
+	ld a, [hli]
+	cp BASE_STAT_LEVEL + 2
+	jp nc, .halfHPCertain
+	dec b
+	jr nz, .targetBoosts
+	jr .useless
+
+.heal
+	; Make progress between recovery moves if an alternative is available.
+	ld a, [wEnemyUsedMove]
+	cp RECOVER
+	jp z, .useless
+	cp SOFTBOILED
+	jp z, .useless
+	cp REST
+	jp z, .useless
+	ld hl, wEnemyMonMaxHP
+	call .halfHP
+	ld hl, wEnemyMonHP + 1
+	ld a, e
+	sub [hl]
+	dec hl
+	ld a, d
+	sbc [hl]
+	jp c, .useless ; heal at half HP or below
+	push de
+	ld hl, wEnemyMonSpeed
+	ld de, wBattleMonSpeed
+	ld c, 2
+	call StringCmp
+	pop de
+	jr c, .afterSpeed
+	; Slower recovery can fail before it happens.
+	push de
+	ld hl, wEnemyMonHP
+	ld de, wAIIncomingDamage
+	ld c, 2
+	call StringCmp
+	pop de
+	jp nc, .useless
+.afterSpeed
+	ld a, [wEnemyMoveNum]
+	cp REST
+	jr nz, .healScore
+	push de
+	ld hl, wAIIncomingDamage
+	ld d, [hl]
+	inc hl
+	ld e, [hl]
+	ld h, d
+	ld l, e
+	add hl, de
+	add hl, de
+	ld a, [wEnemyMonMaxHP + 1]
+	sub l
+	ld a, [wEnemyMonMaxHP]
+	sbc h
+	pop de
+	jp c, .useless ; cannot survive the attack and likely sleep turns
+	srl d ; discount the forced sleep turns
+	rr e
+.healScore
+	scf
+	ret
+
+.halfHP
+	ld a, [hli]
+	srl a
+	ld d, a
+	ld a, [hl]
+	rra
+	ld e, a
+	ret
+
+.targetInvulnerable
+	ld a, [wPlayerBattleStatus1]
+	bit INVULNERABLE, a
+	ret
+
+.targetHasType
+	ld hl, wBattleMonType1
+	cp [hl]
+	ret z
+	inc hl
+	cp [hl]
+	ret
+
+AIGetItemSetupScore:
+	ld a, [wAIThreatMove]
+	cp GUARD_SPEC
+	jr nz, .statItem
+	ld a, [wAIStatDropSeen]
+	and a
+	jp z, AIGetSetupScoreByIndex.no
+	ld a, [wEnemyBattleStatus2]
+	bit PROTECTED_BY_MIST, a
+	jp nz, AIGetSetupScoreByIndex.no
+	ld hl, wEnemyMonHP
+	ld de, wAIIncomingDamage
+	ld c, 2
+	call StringCmp
+	jp nc, AIGetSetupScoreByIndex.no
+	ld hl, wAIBestAttackDamage
+	ld d, [hl]
+	inc hl
+	ld e, [hl]
+	ret
+.statItem
+	ld c, 1
+	ld b, 0
+	cp X_ATTACK
+	jr z, AIGetSetupScoreByIndex
+	inc b
+	cp X_DEFEND
+	jr z, AIGetSetupScoreByIndex
+	inc b
+	jr AIGetSetupScoreByIndex
+
+; A = stat index, C = stages gained. Score only if the boost has a
+; compatible follow-up and we can afford the turn it costs.
+AIGetSetupScore:
+	ld b, a
+AIGetSetupScoreByIndex:
+	ld hl, wEnemyMonStatMods
+	ld d, 0
+	ld e, b
+	add hl, de
+	ld a, [hl]
+	cp BASE_STAT_LEVEL + 1
+	jp nc, .no
+	ld hl, wAIBestAttackDamage
+	ld d, [hl]
+	inc hl
+	ld e, [hl]
+	ld a, d
+	or e
+	jp z, .no
+	push bc
+	push de
+	ld b, 2
+	ld a, [wPlayerBattleStatus2]
+	bit NEEDS_TO_RECHARGE, a
+	jr nz, .freeTurn
+	ld a, [wActionResultOrTookBattleTurn]
+	and a
+	jr z, .checkSafety
+.freeTurn
+	dec b
+.checkSafety
+	ld hl, wAIIncomingDamage
+	ld d, [hl]
+	inc hl
+	ld e, [hl]
+	dec b
+	jr z, .compare
+	sla e
+	rl d
+.compare
+	ld hl, wEnemyMonHP + 1
+	ld a, e
+	sub [hl]
+	dec hl
+	ld a, d
+	sbc [hl]
+	pop de
+	pop bc
+	jp nc, .no
+	ld hl, wBattleMonHP + 1
+	ld a, e
+	sub [hl]
+	dec hl
+	ld a, d
+	sbc [hl]
+	jp nc, .no ; take the knockout
+	ld a, b
+	cp 2
+	jr z, .speed
+	cp 1
+	jr z, .defense
+	cp 4
+	jr z, .defense
+	and a
+	jr z, .attack
+	cp 3
+	jp nz, .no ; accuracy and evasion boosts use the ordinary fallback
+	ld a, [wAIBestAttackCategory]
+	cp 2
+	jp nz, .no
+	jr .offense
+.attack
+	ld a, [wAIBestAttackCategory]
+	cp 1
+	jp nz, .no
+.offense
+	; Prefer a boost that brings a two-hit knockout within reach.
+	push de
+	call .boosted
+	add hl, hl
+	ld a, [wBattleMonHP + 1]
+	ld c, a
+	ld a, l
+	sub c
+	ld a, [wBattleMonHP]
+	ld c, a
+	ld a, h
+	sbc c
+	pop de
+	jp c, .no
+	jr .reward
+.speed
+	push bc
+	push de
+	ld hl, wEnemyMonSpeed
+	ld de, wBattleMonSpeed
+	ld c, 2
+	call StringCmp
+	pop de
+	pop bc
+	jp c, .no ; already faster
+	ld a, d
+	or e
+	jp z, .no
+	push de
+	ld hl, wEnemyMonSpeed
+	ld d, [hl]
+	inc hl
+	ld e, [hl]
+	call .boosted
+	ld a, [wBattleMonSpeed + 1]
+	ld c, a
+	ld a, l
+	sub c
+	ld a, [wBattleMonSpeed]
+	ld c, a
+	ld a, h
+	sbc c
+	pop de
+	jp c, .no
+	jr .reward
+.defense
+	ld a, [wAIIncomingCategory]
+	cp 1
+	jr nz, .specialDefense
+	ld a, b
+	cp 1
+	jp nz, .no
+	jr .defensePressure
+.specialDefense
+	cp 2
+	jp nz, .no
+	ld a, b
+	cp 4
+	jp nz, .no
+.defensePressure
+	; Defensive setup needs a battle that will take more than two hits.
+	ld h, d
+	ld l, e
+	add hl, hl
+	ld a, [wBattleMonHP + 1]
+	ld c, a
+	ld a, l
+	sub c
+	ld a, [wBattleMonHP]
+	ld c, a
+	ld a, h
+	sbc c
+	jp nc, .no
+.reward
+	ld h, d
+	ld l, e
+	srl h
+	rr l
+	add hl, de
+	inc hl
+	ld d, h
+	ld e, l
+	scf
+	ret
+.boosted
+	ld h, d
+	ld l, e
+	dec c
+	jr nz, .double
+	srl h
+	rr l
+.double
+	add hl, de
+	ret
+.no
+	ld de, 0
+	scf
+	ret
 
 INCLUDE "data/trainers/pic_pointers_money.asm"
 
@@ -287,168 +680,37 @@ INCLUDE "data/trainers/special_moves.asm"
 
 INCLUDE "data/trainers/parties.asm"
 
-TrainerAI:
-	and a
+AIExecuteTrainerAction:
 	ld a, [wIsInBattle]
-	dec a
-	ret z ; if not a trainer, we're done here
+	cp 2
+	jr nz, .move
 	ld a, [wLinkState]
 	cp LINK_STATE_BATTLING
-	ret z ; if in a link battle, we're done as well
-	ld a, [wTrainerClass] ; what trainer class is this?
-	dec a
-	ld c, a
-	ld b, 0
-	ld hl, TrainerAIPointers
-	add hl, bc
-	add hl, bc
-	add hl, bc
-	ld a, [wAICount]
+	jr z, .move
+	ld a, [wAIAction]
+	cp AI_SWITCH_ACTION
+	jp z, SwitchEnemyMon
+	cp POTION
+	jp z, AIUsePotion
+	cp SUPER_POTION
+	jp z, AIUseSuperPotion
+	cp HYPER_POTION
+	jp z, AIUseHyperPotion
+	cp FULL_RESTORE
+	jp z, AIUseFullRestore
+	cp FULL_HEAL
+	jp z, AIUseFullHeal
+	cp X_ATTACK
+	jp z, AIUseXAttack
+	cp X_DEFEND
+	jp z, AIUseXDefend
+	cp X_SPEED
+	jp z, AIUseXSpeed
+	cp GUARD_SPEC
+	jp z, AIUseGuardSpec
+.move
 	and a
-	ret z ; if no AI uses left, we're done here
-	inc hl
-	inc a
-	jr nz, .getpointer
-	dec hl
-	ld a, [hli]
-	ld [wAICount], a
-.getpointer
-	ld a, [hli]
-	ld h, [hl]
-	ld l, a
-	call Random
-	jp hl
-
-INCLUDE "data/trainers/ai_pointers.asm"
-
-JugglerAI:
-	cp 25 percent + 1
-	ret nc
-	jp AISwitchIfEnoughMons
-
-BlackbeltAI:
-	cp 13 percent - 1
-	ret nc
-	jp AIUseXAttack
-
-GiovanniAI:
-	cp 25 percent + 1
-	ret nc
-	jp AIUseGuardSpec
-
-CooltrainerMAI:
-	cp 25 percent + 1
-	ret nc
-	jp AIUseXAttack
-
-CooltrainerFAI:
-	; The intended 25% chance to consider switching will not apply.
-	; Uncomment the line below to fix this.
-	cp 25 percent + 1
-	; ret nc
-	ld a, 10
-	call AICheckIfHPBelowFraction
-	jp c, AIUseHyperPotion
-	ld a, 5
-	call AICheckIfHPBelowFraction
-	ret nc
-	jp AISwitchIfEnoughMons
-
-BrockAI:
-; if his active monster has a status condition, use a full heal
-	ld a, [wEnemyMonStatus]
-	and a
-	ret z
-	jp AIUseFullHeal
-
-MistyAI:
-	cp 25 percent + 1
-	ret nc
-	jp AIUseXDefend
-
-LtSurgeAI:
-	cp 25 percent + 1
-	ret nc
-	jp AIUseXSpeed
-
-ErikaAI:
-	cp 50 percent + 1
-	ret nc
-	ld a, 10
-	call AICheckIfHPBelowFraction
-	ret nc
-	jp AIUseSuperPotion
-
-KogaAI:
-	cp 25 percent + 1
-	ret nc
-	jp AIUseXAttack
-
-BlaineAI:
-	cp 25 percent + 1
-	ret nc
-	jp AIUseSuperPotion
-
-SabrinaAI:
-	cp 25 percent + 1
-	ret nc
-	ld a, 10
-	call AICheckIfHPBelowFraction
-	ret nc
-	jp AIUseHyperPotion
-
-Rival2AI:
-	cp 13 percent - 1
-	ret nc
-	ld a, 5
-	call AICheckIfHPBelowFraction
-	ret nc
-	jp AIUsePotion
-
-Rival3AI:
-	cp 13 percent - 1
-	ret nc
-	ld a, 5
-	call AICheckIfHPBelowFraction
-	ret nc
-	jp AIUseFullRestore
-
-LoreleiAI:
-	cp 50 percent + 1
-	ret nc
-	ld a, 5
-	call AICheckIfHPBelowFraction
-	ret nc
-	jp AIUseSuperPotion
-
-BrunoAI:
-	cp 25 percent + 1
-	ret nc
-	jp AIUseXDefend
-
-AgathaAI:
-	cp 8 percent
-	jp c, AISwitchIfEnoughMons
-	cp 50 percent + 1
-	ret nc
-	ld a, 4
-	call AICheckIfHPBelowFraction
-	ret nc
-	jp AIUseSuperPotion
-
-LanceAI:
-	cp 50 percent + 1
-	ret nc
-	ld a, 5
-	call AICheckIfHPBelowFraction
-	ret nc
-	jp AIUseHyperPotion
-
-GenericAI:
-	and a ; clear carry
 	ret
-
-; end of individual trainer AI routines
 
 DecrementAICount:
 	ld hl, wAICount
@@ -551,36 +813,6 @@ AIPrintItemUseAndUpdateHPBar:
 	predef UpdateHPBar2
 	jp DecrementAICount
 
-AISwitchIfEnoughMons:
-; enemy trainer switches if there are 2 or more unfainted mons in party
-	ld a, [wEnemyPartyCount]
-	ld c, a
-	ld hl, wEnemyMon1HP
-
-	ld d, 0 ; keep count of unfainted monsters
-
-	; count how many monsters haven't fainted yet
-.loop
-	ld a, [hli]
-	ld b, a
-	ld a, [hld]
-	or b
-	jr z, .Fainted ; has monster fainted?
-	inc d
-.Fainted
-	push bc
-	ld bc, wEnemyMon2 - wEnemyMon1
-	add hl, bc
-	pop bc
-	dec c
-	jr nz, .loop
-
-	ld a, d ; how many available monsters are there?
-	cp 2    ; don't bother if only 1
-	jp nc, SwitchEnemyMon
-	and a
-	ret
-
 SwitchEnemyMon:
 
 ; prepare to withdraw the active monster: copy hp, number, and status to roster
@@ -624,6 +856,8 @@ AIUseFullHeal:
 
 AICureStatus:
 ; cures the status of enemy's active pokemon
+	ld a, [wEnemyMonStatus]
+	push af
 	ld a, [wEnemyMonPartyPos]
 	ld hl, wEnemyMon1Status
 	ld bc, wEnemyMon2 - wEnemyMon1
@@ -633,6 +867,10 @@ AICureStatus:
 	ld [wEnemyMonStatus], a ; clear status of active enemy
 	ld hl, wEnemyBattleStatus3
 	res BADLY_POISONED, [hl]
+	pop af
+	and (1 << BRN) | (1 << PAR)
+	ret z
+	callfar AIRecalculateEnemyStats
 	ret
 
 AIUseXAccuracy: ; unreferenced
@@ -655,32 +893,6 @@ AIUseDireHit: ; unreferenced
 	set GETTING_PUMPED, [hl]
 	ld a, DIRE_HIT
 	jp AIPrintItemUse
-
-AICheckIfHPBelowFraction:
-; return carry if enemy trainer's current HP is below 1 / a of the maximum
-	ldh [hDivisor], a
-	ld hl, wEnemyMonMaxHP
-	ld a, [hli]
-	ldh [hDividend], a
-	ld a, [hl]
-	ldh [hDividend + 1], a
-	ld b, 2
-	call Divide
-	ldh a, [hQuotient + 3]
-	ld c, a
-	ldh a, [hQuotient + 2]
-	ld b, a
-	ld hl, wEnemyMonHP + 1
-	ld a, [hld]
-	ld e, a
-	ld a, [hl]
-	ld d, a
-	ld a, d
-	sub b
-	ret nz
-	ld a, e
-	sub c
-	ret
 
 AIUseXAttack:
 	ld b, $A

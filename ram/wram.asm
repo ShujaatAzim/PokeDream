@@ -437,10 +437,7 @@ wCanEvolveFlags:: db
 
 wForceEvolution:: db
 
-; if [wAILayer2Encouragement] != 1, the second AI layer is not applied
-wAILayer2Encouragement:: db
-
-	ds 1
+	ds 2
 
 ; current HP of player and enemy substitutes
 wPlayerSubstituteHP:: db
@@ -459,10 +456,11 @@ wEnemySelectedMove:: db
 
 wLinkBattleRandomNumberListIndex:: db
 
-; number of times remaining that AI action can occur
+; Items remaining for the entire trainer battle.
 wAICount:: db
 
-	ds 2
+wAISwitchCooldown:: db
+wAILastSwitchOut:: db ; one-based slot, zero before the first voluntary switch
 
 wEnemyMoveListIndex:: db
 
@@ -506,7 +504,8 @@ wLowHealthAlarmDisabled:: db
 
 wPlayerMonMinimized:: db
 
-	ds 13
+wAIRevealedMoves:: ds PARTY_LENGTH * 2 ; two distinct damaging moves per player slot
+wAIAction:: db ; zero = move, $ff = switch, otherwise item ID
 
 UNION
 ; the amount of damage accumulated by the enemy while biding
@@ -516,7 +515,9 @@ NEXTU
 wEnemyNumHits:: db
 ENDU
 
-	ds 8
+wAINextEnemySlot:: db ; one-based slot, consumed by EnemySendOut
+wAIStatDropSeen:: db
+	ds 6
 wMiscBattleDataEnd::
 ENDU
 
@@ -926,12 +927,42 @@ wSerialOtherGameboyRandomNumberListBlock:: ds $11
 NEXTU
 ; second buffer for temporarily saving and restoring current screen's tiles (e.g. if menus are drawn on top)
 wTileMapBackup2:: ds SCREEN_WIDTH * SCREEN_HEIGHT
+NEXTU
+wAITurnScratch::
+wAIIncomingDamage:: dw
+wAIActiveScore:: db
+wAIReserveScore:: db
+wAIReserveSlot:: db
+wAIForcedReplacement:: db
+wAIProbeSlot:: db
+wAIProbeMon:: ds 23 + 2 * NUM_MOVES
+wAIProbeStages:: ds 7
+wAIProbeFlags:: ds 4 ; battle status 1–3 and Disable
+wAIPlayerMoveBackup:: ds MOVE_LENGTH
+wAIThreatSeen:: db
+wAIThreatMove:: db
+wAIIncomingCategory:: db
+wAIThreatCategory:: db
+wAIProbingReserve:: db
+
 ENDU
 
 ; This union spans 30 bytes.
 UNION
 ; Temporary storage area
 wBuffer:: ds 30
+
+NEXTU
+wAIMoveChoices:: ds NUM_MOVES
+wAIBestMoveScore:: dw
+wAIEnemyMoveBackup:: ds MOVE_LENGTH
+wAIBestAttackDamage:: dw
+wAIScoringStatus:: db
+wAIBestAttackCategory:: db ; zero if no standard attack, 1 physical, 2 special
+wAIMoveScoreSlot:: db
+wAIMoveDamageValues:: ds 2 * NUM_MOVES
+wAIRawProjectedDamage:: dw
+wAICriticalChance:: db
 
 NEXTU
 wEvoOldSpecies:: db
@@ -1582,7 +1613,6 @@ wFirstMonsNotOutYet:: db
 wNamedObjectIndex::
 wTempByteValue::
 wNumSetBits::
-wTypeEffectiveness::
 wMoveType::
 wPokedexNum::
 wTempTMHM::

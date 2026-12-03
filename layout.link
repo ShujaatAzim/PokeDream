@@ -69,6 +69,7 @@ ROMX $8
 	"Music 2"
 ROMX $9
 	"Battle Engine 3"
+	"Trainer AI Policy"
 ROMX $A
 	"Battle Engine 4"
 ROMX $B
