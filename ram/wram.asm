@@ -930,6 +930,7 @@ wTileMapBackup2:: ds SCREEN_WIDTH * SCREEN_HEIGHT
 NEXTU
 wAITurnScratch::
 wAIIncomingDamage:: dw
+wAIIncomingPriorityDamage:: dw
 wAIActiveScore:: db
 wAIReserveScore:: db
 wAIReserveSlot:: db

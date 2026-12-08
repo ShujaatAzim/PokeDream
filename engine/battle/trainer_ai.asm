@@ -65,9 +65,14 @@ AIEnemyTrainerChooseMoves:
 	ld a, b
 	push bc
 	call .readMove
+	ld a, [wEnemyMoveEffect]
+	cp EXPLODE_EFFECT
+	ld a, 0
+	jr z, .classifyMove ; compare self-KO moves after regular attacks
 	ld a, [wEnemyMovePower]
+.classifyMove
 	ld b, a
-	; The first pass evaluates attacks. The second evaluates status moves.
+	; The second pass evaluates moves that need to know our best regular attack.
 	ld a, [wAIScoringStatus]
 	and a
 	ld a, b
@@ -80,6 +85,13 @@ AIEnemyTrainerChooseMoves:
 	jr nz, .lowerScore
 .score
 	callfar AIScoreEnemyMove ; de = score
+	ld a, d
+	or e
+	jr nz, .compareScore
+	ld a, [wEnemyMoveEffect]
+	cp EXPLODE_EFFECT
+	jr z, .lowerScore ; a rejected sacrifice is never a fallback
+.compareScore
 	ld hl, wAIBestMoveScore
 	ld a, d
 	cp [hl]
@@ -117,10 +129,19 @@ AIEnemyTrainerChooseMoves:
 	ld a, [wAIScoringStatus]
 	and a
 	jr nz, .restore
-	inc a
+
+	; Cash in a free turn with damage whenever an attack can connect.
+	ld hl, wAIBestMoveScore
+	ld a, [hli]
+	or [hl]
+	jr z, .startStatusPass
+	callfar AIPlayerCannotAttack
+	jr nz, .restore
+.startStatusPass
+	ld a, 1
 	ld [wAIScoringStatus], a
 	ld c, 0
-	jr .moveLoop
+	jp .moveLoop
 
 .restore
 	ld hl, wAIEnemyMoveBackup

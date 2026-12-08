@@ -25,6 +25,7 @@ def constants(path, directive, initial=0):
 
 
 MOVES = constants("constants/move_constants.asm", "const")
+ITEMS = constants("constants/item_constants.asm", "const")
 TRAINERS = constants("constants/trainer_constants.asm", "trainer_const")
 TYPES = {
     name: int(number, 16)
@@ -152,6 +153,74 @@ class Battle:
         self.run("AIChooseTrainerAction", frames=5)
         return result, self.get("wAIAction")
 
+    def play_turn(self, player_move, *, slot=0):
+        """Resolve both actions through the battle loop, then return to the test."""
+        self.set("wPlayerSelectedMove", MOVES[player_move])
+        self.set("wPlayerMoveListIndex", slot)
+        self.set("wOptions", 0xC0)  # Set style, battle animations off.
+        self.set("wStatusFlags7", 0)
+        self.set("wObtainedBadges", 0x80)  # Earth Badge, so the test Pokémon obeys.
+        self.set("wActionResultOrTookBattleTurn", 0)
+        self.array("wBattleMonNick", [0x50])
+        actions = []
+
+        def move_used(_):
+            if self.get("hWhoseTurn"):
+                actions.append(("trainer move", self.get("wEnemyMoveNum")))
+            else:
+                actions.append(("player move", self.get("wPlayerMoveNum")))
+
+        def item_used(_):
+            actions.append(("trainer item", self.get("wAIItem")))
+
+        def switch_used(_):
+            actions.append(("trainer switch", self.get("wAINextEnemySlot")))
+
+        def player_sleep(_):
+            turns = self.get("wBattleMonStatus") & 7
+            if turns:
+                actions.append(("player sleep", turns))
+
+        hooks = (
+            ("PrintMonName1Text", move_used),
+            ("DecrementAICount", item_used),
+            ("SwitchEnemyMon", switch_used),
+            ("CheckPlayerStatusConditions", player_sleep),
+        )
+        end = SYMBOLS["MainInBattleLoop"]
+        original_instruction = self.io[end]
+        self.io[end] = 0xC9  # RET at the jump back to the next turn's menu.
+        try:
+            for name, callback in hooks:
+                self.gb.hook_register(*SYMBOLS[name], callback, None)
+            self.run("MainInBattleLoop.selectEnemyMove", frames=700, interactive=True)
+        finally:
+            for name, _ in hooks:
+                self.gb.hook_deregister(*SYMBOLS[name])
+            self.io[end] = original_instruction
+        return actions
+
+    def trace_turn(self, scenario, turn, player_move, *, slot=0):
+        actions = self.play_turn(player_move, slot=slot)
+        if os.environ.get("POKEDREAM_TRACE_TURNS"):
+            move_names = {number: name for name, number in MOVES.items()}
+            item_names = {number: name for name, number in ITEMS.items()}
+            descriptions = []
+            for action, value in actions:
+                if action == "trainer switch":
+                    descriptions.append(f"trainer AI turn: switched to slot {value}")
+                elif action == "player sleep":
+                    result = "woke up" if value == 1 else "asleep"
+                    descriptions.append(f"player turn: {result}, no move")
+                else:
+                    who = "player" if action == "player move" else "trainer AI"
+                    name = item_names[value] if action == "trainer item" else move_names[value]
+                    descriptions.append(f"{who} turn: {name}")
+            print(f"{scenario} {turn} — " + " → ".join(descriptions)
+                  + f" | HP {self.read_word('wBattleMonHP')}/{self.read_word('wEnemyMonHP')}"
+                  + f", items {self.get('wAICount')}, cooldown {self.get('wAISwitchCooldown')}")
+        return actions
+
     def reveal(self, move, power=80):
         self.set("hWhoseTurn", 0)
         self.set("wPlayerMoveNum", MOVES[move])
@@ -219,6 +288,29 @@ class TrainerAITest(unittest.TestCase):
         self.b.pokemon("wBattleMon", hp=9)
         self.assertEqual(self.b.pick(), MOVES["TACKLE"])
 
+    def test_attacks_take_priority_when_the_player_cannot_move(self):
+        self.b.setup(moves=("CONFUSE_RAY", "LEECH_SEED", "HYPNOSIS", "TACKLE"))
+        self.b.pokemon("wBattleMon", hp=220)
+        for state, status, flags1, flags2 in (
+            ("asleep", 3, 0, 0),
+            ("frozen", 1 << 5, 0, 0),
+            ("flinched", 0, 1 << 3, 0),
+            ("recharging", 0, 0, 1 << 5),
+        ):
+            with self.subTest(state=state):
+                self.b.set("wBattleMonStatus", status)
+                self.b.set("wPlayerBattleStatus1", flags1)
+                self.b.set("wPlayerBattleStatus2", flags2)
+                self.assertEqual(self.b.pick(), MOVES["TACKLE"])
+
+        self.b.pokemon("wBattleMon", hp=220, types=("GHOST",), status=1 << 5)
+        self.b.set("wPlayerBattleStatus2", 0)
+        self.b.array("wEnemyMonMoves", [MOVES["CONFUSE_RAY"], MOVES["TACKLE"], 0, 0])
+        self.assertEqual(self.b.pick(), MOVES["CONFUSE_RAY"])
+
+        self.b.pokemon("wBattleMon", hp=220, status=1 << 6)  # Paralysis may still allow an attack.
+        self.assertEqual(self.b.pick(), MOVES["CONFUSE_RAY"])
+
     def test_setup_is_followed_by_an_attack(self):
         self.b.setup(moves=("SWORDS_DANCE", "TACKLE"), attack=110)
         self.b.pokemon("wBattleMon", hp=100, attack=30)
@@ -242,6 +334,75 @@ class TrainerAITest(unittest.TestCase):
         self.b.pokemon("wBattleMon", types=("GHOST",))
         self.b.array("wEnemyMonMoves", [MOVES["SLASH"], MOVES["SURF"], 0, 0])
         self.assertEqual(self.b.pick(), MOVES["SURF"])
+
+    def test_self_ko_requires_a_worthwhile_damage_trade(self):
+        self.b.setup(moves=("EXPLOSION", "TACKLE"), types=("WATER",),
+                     hp=180, speed=130)
+        self.b.set("wEnemyPartyCount", 2)
+        self.b.pokemon("wEnemyMon2", moves=("TACKLE",))
+        self.b.pokemon("wBattleMon", hp=105, attack=30, speed=100)
+        self.assertEqual(self.b.pick(), MOVES["TACKLE"])
+
+        self.b.pokemon("wBattleMon", hp=105, types=("ELECTRIC",), attack=110, speed=100)
+        self.b.reveal("THUNDERBOLT")
+        self.assertEqual(self.b.pick(), MOVES["EXPLOSION"])
+
+        self.b.word("wEnemyMonHP", 28)
+        self.assertEqual(self.b.pick(), MOVES["EXPLOSION"])
+        self.b.word("wEnemyMonSpeed", 100)
+        self.assertEqual(self.b.pick(), MOVES["TACKLE"])
+        self.b.word("wEnemyMonSpeed", 80)
+        self.assertEqual(self.b.pick(), MOVES["TACKLE"])
+        self.b.word("wEnemyMonSpeed", 130)
+        self.b.word("wEnemyMonHP", 18)
+        self.assertEqual(self.b.pick(), MOVES["EXPLOSION"])
+        self.b.reveal("QUICK_ATTACK")
+        self.assertEqual(self.b.pick(), MOVES["TACKLE"])
+
+    def test_self_ko_requires_a_reliable_knockout_and_a_reserve(self):
+        self.b.setup(moves=("SELFDESTRUCT", "TACKLE"), types=("WATER",),
+                     hp=28, max_hp=180, speed=130)
+        self.b.set("wEnemyPartyCount", 2)
+        self.b.pokemon("wEnemyMon2", moves=("TACKLE",))
+        self.b.pokemon("wBattleMon", hp=90, types=("ELECTRIC",), attack=110, speed=100)
+        self.b.reveal("THUNDERBOLT")
+        self.assertEqual(self.b.pick(), MOVES["SELFDESTRUCT"])
+
+        self.b.word("wBattleMonHP", 110)  # Possible KO, but the low damage roll falls short.
+        self.assertEqual(self.b.pick(), MOVES["TACKLE"])
+        self.b.word("wBattleMonHP", 90)
+        self.b.set("wEnemyMonAccuracyMod", 3)
+        self.assertEqual(self.b.pick(), MOVES["TACKLE"])
+        self.b.set("wEnemyMonAccuracyMod", 7)
+        self.b.set("wPlayerBattleStatus2", 1 << 4)
+        self.b.set("wPlayerSubstituteHP", 15)
+        self.assertEqual(self.b.pick(), MOVES["TACKLE"])
+        self.b.set("wPlayerBattleStatus2", 0)
+        self.b.word("wBattleMonHP", 12)
+        self.assertEqual(self.b.pick(), MOVES["TACKLE"])
+
+        self.b.word("wBattleMonHP", 90)
+        self.b.word("wEnemyMon2HP", 0)
+        self.assertEqual(self.b.pick(), MOVES["TACKLE"])
+        self.b.array("wEnemyMonMoves", [MOVES["SELFDESTRUCT"], 0, 0, 0])
+        self.assertEqual(self.b.pick(), MOVES["STRUGGLE"])
+
+        self.b.word("wEnemyMon2HP", 150)
+        self.b.pokemon("wBattleMon", hp=90, types=("GHOST",), attack=110, speed=100)
+        self.b.array("wEnemyMonMoves", [MOVES["SELFDESTRUCT"], MOVES["SURF"], 0, 0])
+        self.assertEqual(self.b.pick(), MOVES["SURF"])
+
+        self.b.pokemon("wBattleMon", hp=90, types=("ELECTRIC",), attack=110, speed=100)
+        self.b.array("wEnemyMonMoves", [MOVES["TACKLE"], MOVES["SELFDESTRUCT"], 0, 0])
+        self.assertEqual(self.b.pick(), MOVES["SELFDESTRUCT"])
+        self.b.word("wPartyMon1Defense", 85)  # Critical hits can read the party stat.
+        self.b.array("wBattleMonNick", [0x50])
+        self.b.set("wOptions", 0xC0)
+        self.b.set("hWhoseTurn", 1)
+        self.b.run("ExecuteEnemyMove", frames=480, interactive=True)
+        self.assertEqual(self.b.read_word("wBattleMonHP"), 0)
+        self.assertEqual(self.b.read_word("wEnemyMonHP"), 0)
+        self.assertEqual(self.b.io[self.b.address("wEnemyMon1PP") + 1], 9)
 
     def test_heal_when_it_buys_a_turn(self):
         self.b.setup(moves=("TACKLE",), hp=35, max_hp=150, speed=40)
@@ -302,9 +463,13 @@ class TrainerAITest(unittest.TestCase):
         self.b.pokemon("wEnemyMon3", types=("GROUND",), moves=("EARTHQUAKE",))
         self.b.pokemon("wBattleMon", types=("ELECTRIC",))
         self.b.reveal("THUNDERBOLT")
-        self.b.run("AIChooseForcedReplacement", frames=5)
-        self.assertEqual(self.b.get("wAINextEnemySlot"), 3)
-        self.assertEqual(self.b.get("wAISwitchCooldown"), 2)
+        for trainer in ("YOUNGSTER", "JUGGLER", "LANCE"):
+            with self.subTest(trainer=trainer):
+                self.b.set("wTrainerClass", TRAINERS[trainer])
+                self.b.set("wAINextEnemySlot", 0)
+                self.b.run("AIChooseForcedReplacement", frames=5)
+                self.assertEqual(self.b.get("wAINextEnemySlot"), 3)
+                self.assertEqual(self.b.get("wAISwitchCooldown"), 2)
 
     def test_only_a_revealed_emergency_can_break_cooldown(self):
         self.b.setup(moves=("TACKLE",), types=("WATER",), hp=20)
@@ -381,6 +546,85 @@ class TrainerAITest(unittest.TestCase):
         self.assertEqual(self.b.get("wAICount"), 1)
         self.b.send_out(1)
         self.assertEqual(self.b.get("wEnemyMonPP"), start_pp - 1)
+
+    def test_agatha_puts_target_to_sleep_before_using_dream_eater(self):
+        self.b.load_trainer("AGATHA")
+        self.b.send_out(5)
+        for slot in range(1, 5):
+            self.b.word(f"wEnemyMon{slot}HP", 0)
+        self.b.pokemon("wBattleMon", hp=320, defense=180, speed=250, moves=("SPLASH",))
+        self.b.word("wPartyMon1SpclDef", 180)  # Critical hits read the underlying party stat.
+        initial_hp = self.b.read_word("wEnemyMonMaxHP") - 30
+        self.b.word("wEnemyMonHP", initial_hp)
+        self.b.set("wEnemyBattleStatus2", 1)  # X Accuracy isolates the sleep choice.
+
+        self.assertEqual(self.b.trace_turn("Agatha sleep", 1, "SPLASH"), [
+            ("player move", MOVES["SPLASH"]), ("trainer move", MOVES["HYPNOSIS"]),
+        ])
+        for turn in (2, 3):
+            sleep = self.b.get("wBattleMonStatus") & 7
+            self.assertGreater(sleep, 1)
+            self.assertEqual(self.b.trace_turn("Agatha sleep", turn, "SPLASH"), [
+                ("player sleep", sleep), ("trainer move", MOVES["DREAM_EATER"]),
+            ])
+        self.assertLess(self.b.read_word("wBattleMonHP"), 320)
+        self.assertGreater(self.b.read_word("wEnemyMonHP"), initial_hp)
+
+    def test_agatha_switches_into_ground_immunity_then_stays_in(self):
+        self.b.load_trainer("AGATHA")
+        self.b.send_out(4)
+        for slot in (1, 3, 5):
+            self.b.word(f"wEnemyMon{slot}HP", 0)
+        self.b.set("wAICount", 0)
+        self.b.word("wEnemyMonHP", 35)
+        self.b.pokemon("wBattleMon", hp=180, types=("GROUND",),
+                       moves=("EARTHQUAKE", "SPLASH"), attack=105, speed=150)
+        self.b.reveal("EARTHQUAKE")
+
+        self.assertEqual(self.b.trace_turn("Agatha switch", 1, "EARTHQUAKE"), [
+            ("trainer switch", 2), ("player move", MOVES["EARTHQUAKE"]),
+        ])
+        self.assertEqual(self.b.read_word("wEnemyMonHP"), self.b.read_word("wEnemyMonMaxHP"))
+        self.assertEqual(self.b.get("wAISwitchCooldown"), 2)
+        for turn, move in ((2, "EARTHQUAKE"), (3, "SPLASH")):
+            actions = self.b.trace_turn("Agatha switch", turn, move, slot=turn - 2)
+            self.assertTrue(any(action == "trainer move" for action, _ in actions))
+            self.assertEqual(self.b.get("wEnemyMonPartyPos"), 1)
+            self.assertEqual(self.b.get("wAISwitchCooldown"), 3 - turn)
+
+    def test_blaine_uses_two_hyper_potions_then_attacks(self):
+        self.b.load_trainer("BLAINE")
+        self.b.send_out(1)
+        for slot in range(2, 5):
+            self.b.word(f"wEnemyMon{slot}HP", 0)
+        self.b.pokemon("wBattleMon", hp=235, types=("WATER",),
+                       moves=("DRAGON_RAGE", "SPLASH"), attack=90, speed=130)
+        self.b.word("wEnemyMonHP", 19)
+        self.b.reveal("DRAGON_RAGE")
+
+        for turn in (1, 2):
+            actions = self.b.trace_turn("Blaine inventory", turn, "DRAGON_RAGE")
+            self.assertEqual(actions[0], ("trainer item", ITEMS["HYPER_POTION"]))
+            self.assertEqual(self.b.get("wAICount"), 2 - turn)
+        actions = self.b.trace_turn("Blaine inventory", 3, "SPLASH", slot=1)
+        self.assertTrue(any(action == "trainer move" for action, _ in actions))
+        self.assertEqual(self.b.get("wAICount"), 0)
+
+    def test_champion_full_restore_heals_hp_and_burn(self):
+        self.b.load_trainer("RIVAL3")
+        self.b.send_out(6)
+        for slot in range(1, 6):
+            self.b.word(f"wEnemyMon{slot}HP", 0)
+        self.b.pokemon("wBattleMon", hp=230, moves=("SPLASH",), speed=150)
+        self.b.word("wEnemyMonHP", 28)
+        self.b.set("wEnemyMonStatus", 0x10)  # Burn.
+
+        self.assertEqual(self.b.trace_turn("Champion recovery", 1, "SPLASH"), [
+            ("trainer item", ITEMS["FULL_RESTORE"]), ("player move", MOVES["SPLASH"]),
+        ])
+        self.assertEqual(self.b.read_word("wEnemyMonHP"), self.b.read_word("wEnemyMonMaxHP"))
+        self.assertEqual(self.b.get("wEnemyMonStatus"), 0)
+        self.assertEqual(self.b.get("wAICount"), 1)
 
     def test_wild_and_link_skip_trainer_policy_and_pp(self):
         self.b.setup(moves=("TACKLE",))

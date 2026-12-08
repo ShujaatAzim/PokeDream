@@ -147,8 +147,19 @@ AIScoreEnemyMove:
 	callfar AIValueAttackOutcome
 	jp .withAccuracy
 .explosion
-	srl d
-	rr e
+	ld a, [wEnemyBattleStatus2]
+	bit USING_X_ACCURACY, a
+	jr nz, .certainExplosion
+	call CalcHitChance
+	callfar AIValueSelfKO
+	ld a, d
+	or e
+	ret z
+	ld a, [wEnemyMoveAccuracy]
+	jp .scaleAccuracy
+.certainExplosion
+	callfar AIValueSelfKO
+	jp .certain
 .halveScore
 	srl d
 	rr e

@@ -1,34 +1,54 @@
-# Trainer Battle AI
+# Trainer Battle AI Patch Notes
 
-PokéDream gives trainers more ways to respond to a battle as it unfolds. They can recognize when a stronger neutral attack is worth using, when a turn spent setting up will pay off, and when a teammate can turn a losing matchup around.
+## General
 
-## Move Selection
+- Trainer classes now have "styles" that affect their rosters and how they battle (NOTES ONLY, SOME NOT YET IMPLEMENTED):
+  * Youngsters are inexperienced, and make bad move choices sometimes (using Leer over Tackle when opponent is already at low HP, for example).
+  * Lasses have "cuter" Pokémon like they did before, but also favor gentler moves.
+  * Team Rocket Grunts favor "sinister" moves and Pokémon and underhanded tactics:
+    * Going twice in a row, ignoring speed differences?
 
-Trainers compare expected damage and knockout odds using move power, type matchups, same-type bonuses, accuracy, and critical-hit odds. They also consider priority, secondary effects, recoil, and the turns spent charging or recharging. A trainer can use a setup move when it improves a follow-up attack or go for the knockout when the opportunity is already there.
+## Combat
 
-Trainer Pokémon now spend move PP and retain their remaining PP when they switch out. They use Struggle when they have no usable moves.
+### Move Selection
 
-## Items and Switching
+- Trainers now weigh expected damage and knockout odds using move power, type matchups, STAB, accuracy, and critical-hit odds. Strong neutral attacks can take priority over weaker super-effective moves.
+- Move choices now account for priority, secondary effects, recoil, and the turns spent charging or recharging.
+- Trainers use setup moves when they improve a follow-up attack and favor a reliable knockout when one is available.
+- Trainers prioritize damaging moves against sleeping, frozen, flinching, or recharging targets whenever an attack can deal damage.
+- Trainer Pokémon now spend PP. Remaining PP persists through switches, and Pokémon use Struggle when they run out of usable moves.
+- Trainers are smarter with some specific moves:
+  * Dream Eater is only used on sleeping Pokémon.
+  * Priority moves (Quick Attack, etc) are favored when opponent's Pokémon is low HP.
+  * SelfDestruct/Explosion (see next)
 
-Trainers weigh attacks, items, and switches before turn order is resolved. They are more likely to heal when it buys another useful turn, and their item supply lasts for the whole battle.
+##### Selfdestruct and Explosion
 
-Trainers that can switch compare their healthy reserves and look for a clear improvement in the matchup. A voluntary switch starts a two-turn cooldown. The AI can switch during that time if a revealed attack threatens an immediate knockout and a reserve can safely take the hit. Forced replacements after a faint are exempt.
+- Trainers now weigh the cost of losing the user against the chance of knocking out the opponent. Healthy Pokémon are generally kept in the fight, with an exception when the opposing Pokémon can win the damage race and a sacrifice can reliably remove it.
+- Weakened Pokémon are more willing to use either move when they face a likely knockout and can act first. A revealed priority attack that could knock out the user can rule out the trade.
+- Trainers favor a reliable regular knockout when available. They also avoid sacrificing their final Pokémon, using these moves against a Substitute, or relying on a critical hit or high damage roll to secure the knockout.
 
-## Boss Battles
+## Trainer Decisions
 
-Bosses can choose a favorable replacement after a faint. Trainers remember attacks the player has revealed and estimate likely threats from visible battle state. Agatha looks for opportunities to use her team's status moves and immunities, while Lance tries to bring in Dragonite when it can finish the current opponent.
+### Items and Switching
 
-| Trainer | Pokémon | Moveset change |
-|---------|---------|----------------|
-| Agatha | Arbok | Gains Toxic. |
-| Agatha | Final Gengar | Gains Psychic and keeps Hypnosis and Dream Eater. |
-| Lance | Aerodactyl | Gains Rock Slide. |
-| Lance | Dragonite | Gains Ice Beam. |
+- Trainers choose between attacking, using an item, and switching before turn order is resolved.
+- Trainers are more likely to heal when doing so buys another useful turn. Item limits apply to the whole battle.
+- All trainers compare their remaining Pokémon to pick a favorable replacement after a faint.
+- Trainers that can switch voluntarily compare their healthy reserves and look for a clear matchup improvement.
+- Trainers remember revealed attacks and use visible battle conditions to estimate which threats they might face next.
+- Voluntary switches start a two-turn cooldown:
+  * A trainer can switch during this cooldown if a revealed attack threatens an immediate knockout and a reserve can safely take the hit.
+  * Forced replacements after a faint are exempt.
 
-| Trainer | Healing items per battle |
-|---------|--------------------------|
-| Blaine | Two Hyper Potions |
-| Lorelei | Two Hyper Potions |
-| Agatha | Two Hyper Potions |
-| Lance | Two Hyper Potions |
-| Champion | Two Full Restores |
+## Boss Battles (WIP)
+
+- Bosses (Gym Leaders, Elite Four, Rival, etc) have "styles" that impact their move choices, Pokémon swaps, etc.
+- **Agatha** looks for openings to use status moves and type immunities.
+  - Arbok gains Toxic.
+  - Her final Gengar gains Psychic and keeps Hypnosis and Dream Eater.
+- **Lance** looks for opportunities to bring in Dragonite when it can finish the current opponent.
+  - Aerodactyl gains Rock Slide.
+  - Dragonite gains Ice Beam.
+- **Blaine, Lorelei, Agatha, and Lance** each carry two Hyper Potions per battle.
+- **The Champion** carries two Full Restores per battle.

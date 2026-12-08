@@ -194,9 +194,6 @@ AIChooseTrainerAction:
 AIChooseForcedReplacement:
 	call AIIsLocalTrainer
 	ret nz
-	call AIGetTrainerProfile
-	cp AI_BOSS
-	ret nz
 	ld a, 1
 	ld [wAIForcedReplacement], a
 	call AIChooseReserve
@@ -662,6 +659,132 @@ AILoadHP:
 	ld d, a
 	ret
 
+; NZ when a visible condition prevents the player from attacking this turn.
+AIPlayerCannotAttack:
+	ld a, [wBattleMonStatus]
+	and (1 << FRZ) | SLP_MASK
+	ret nz
+	ld a, [wPlayerBattleStatus2]
+	bit NEEDS_TO_RECHARGE, a
+	ret nz
+	ld a, [wPlayerBattleStatus1]
+	bit FLINCHED, a
+	ret
+
+; A self-KO is worth considering only when we can trade reliably and
+; keeping the user in the matchup is unlikely to pay off.
+AIValueSelfKO:
+	ld a, [wPlayerBattleStatus2]
+	bit HAS_SUBSTITUTE_UP, a
+	jr nz, .reject
+	call AIPlayerCannotAttack
+	jr nz, .reject
+	ld a, [wEnemyBattleStatus2]
+	bit USING_X_ACCURACY, a
+	jr nz, .checkTrade
+	ld a, [wEnemyMoveAccuracy] ; already adjusted for accuracy and evasion
+	cp 85 percent
+	jr c, .reject
+.checkTrade
+	call .hasReserve
+	jr nc, .reject
+	call .hasRegularFinisher
+	jr c, .reject
+	call AICanTakeTwoHits
+	jr c, .reject
+	call AICanSurviveNextHit
+	jr nc, .mustActFirst
+	ld hl, wBattleMonHP
+	ld de, wAIBestAttackDamage
+	call AICanDoHalf
+	jr c, .reject ; we can win the damage race with regular attacks
+	jr .checkRoll
+.mustActFirst
+	ld hl, wEnemyMonHP
+	ld de, wAIIncomingPriorityDamage
+	call AICompareHP
+	jr c, .reject
+	ld hl, wEnemyMonSpeed
+	ld de, wBattleMonSpeed
+	call AICompareHP
+	jr c, .reject ; do not rely on winning a speed tie
+.checkRoll
+	; Use the lowest non-critical roll, rounded down as in RandomizeDamage.
+	ld de, wAIRawProjectedDamage
+	call AILoadHP
+	xor a
+	ldh [hMultiplicand], a
+	ld a, d
+	ldh [hMultiplicand + 1], a
+	ld a, e
+	ldh [hMultiplicand + 2], a
+	ld a, 217
+	ldh [hMultiplier], a
+	call Multiply
+	ld a, 255
+	ldh [hDivisor], a
+	ld b, 4
+	call Divide
+	ldh a, [hQuotient + 2]
+	ld d, a
+	ldh a, [hQuotient + 3]
+	ld e, a
+	ld hl, wBattleMonHP
+	call AICompareDEWithHP
+	jr nc, .reject
+	ld de, wBattleMonHP
+	jp AILoadHP
+.reject
+	ld de, 0
+	ret
+
+.hasReserve
+	ld a, [wEnemyPartyCount]
+	ld b, a
+	ld c, 0
+	ld hl, wEnemyMon1HP
+.reserveLoop
+	ld a, c
+	cp b
+	jr nc, .noReserve
+	ld a, [wEnemyMonPartyPos]
+	cp c
+	jr z, .nextReserve
+	ld a, [hli]
+	or [hl]
+	dec hl
+	jr nz, .yesReserve
+.nextReserve
+	push bc
+	ld bc, wEnemyMon2 - wEnemyMon1
+	add hl, bc
+	pop bc
+	inc c
+	jr .reserveLoop
+.noReserve
+	and a
+	ret
+.yesReserve
+	scf
+	ret
+
+.hasRegularFinisher
+	; Regular attacks have already been scored. Low-accuracy attacks are
+	; excluded from these per-slot damage values.
+	ld de, wAIMoveDamageValues
+	ld b, NUM_MOVES
+.regularLoop
+	push de
+	ld hl, wBattleMonHP
+	call AICompareHP
+	pop de
+	ret c
+	inc de
+	inc de
+	dec b
+	jr nz, .regularLoop
+	ret
+
 ; Estimate a known reply from revealed attacks. With no damaging move
 ; revealed, infer a modest attack from each of the player's visible types.
 AIEstimateThreat:
@@ -687,6 +810,9 @@ AIEstimateThreat:
 	ld [wAIThreatSeen], a
 	ld [wAIIncomingCategory], a
 	ld hl, wAIIncomingDamage
+	ld [hli], a
+	ld [hl], a
+	ld hl, wAIIncomingPriorityDamage
 	ld [hli], a
 	ld [hl], a
 	ld hl, wPlayerMoveNum
@@ -759,6 +885,14 @@ AIEstimateThreat:
 	ld [wPlayerMovePower], a
 .estimate
 	callfar AIEstimatePlayerDamage
+	ld a, [wPlayerMoveNum]
+	cp QUICK_ATTACK
+	jr nz, .compareThreat
+	ld hl, wAIIncomingPriorityDamage
+	ld [hl], d
+	inc hl
+	ld [hl], e
+.compareThreat
 	ld hl, wAIIncomingDamage
 	call AICompareDEWithHP
 	ret nc
