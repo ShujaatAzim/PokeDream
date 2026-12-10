@@ -38,6 +38,9 @@ AIPrepareTrainerTurn:
 	ld [wAINextEnemySlot], a
 	ld [wAIForcedReplacement], a
 	ld [wAIProbingReserve], a
+	ld hl, wAIBestMoveScore
+	ld [hli], a
+	ld [hl], a
 	ld hl, wAIBestAttackDamage
 	ld [hli], a
 	ld [hl], a
@@ -167,25 +170,57 @@ AIChooseTrainerAction:
 	ret c
 	ld a, [wAISwitchCooldown]
 	and a
-	jr z, .consider
-	; Emergency switches require a revealed hit at least as large as our HP.
-	call AIEmergency
-	ret c
-.consider
+	ret nz
 	ld a, [wAIActiveScore]
 	cp 70 ; stay in a favorable position
 	ret nc
+	ld b, a
+	ld a, [wAIThreatSeen]
+	and a
+	ld a, 13
+	jr nz, .switchCost
+	ld a, 39 ; require more upside when the threat is only inferred
+.switchCost
+	add b
+	ld b, a
+	ld a, [wEnemyMonStatus]
+	and (1 << FRZ) | SLP_MASK
+	jr nz, .search
+	call AIHasUsefulMoveScore
+	jr nc, .search
+	ld a, b
+	add 6 ; staying in can deal damage or apply useful status now
+	ld b, a
+	call AICanSurviveNextHit
+	jr c, .search
+	ld hl, wEnemyMonHP
+	ld de, wAIIncomingPriorityDamage
+	call AICompareHP
+	jr c, .search
+	ld a, [wEnemySelectedMove]
+	cp QUICK_ATTACK
+	jr z, .lastMove
+	ld hl, wEnemyMonSpeed
+	ld de, wBattleMonSpeed
+	call AICompareHP
+	jr c, .search
+.lastMove
+	ld a, b
+	add 18 ; act now and bring a reserve in without spending a turn switching
+	ld b, a
+.search
+	push bc
 	call AIChooseReserve
+	pop bc
 	ld a, [wAIReserveSlot]
 	and a
 	ret z
-	ld b, a
-	ld a, [wAIActiveScore]
-	add 13 ; giving up an action requires a material improvement
+	ld c, a
+	ld a, b
 	ld hl, wAIReserveScore
 	cp [hl]
 	ret nc
-	ld a, b
+	ld a, c
 	ld [wAINextEnemySlot], a
 	ld a, AI_SWITCH_ACTION
 	ld [wAIAction], a
@@ -363,25 +398,53 @@ AICanSurviveNextHit:
 	ccf
 	ret
 
-; Carry unless there is a revealed attack that can knock this Pokémon out.
-AIEmergency:
+; Scores are in sixteenths of an HP. Ignore token fallback scores.
+AIHasUsefulMoveScore:
+	ld hl, wAIBestMoveScore
+	ld a, [hli]
+	and a
+	jr nz, .useful
+	ld a, [hl]
+	cp 32
+	ccf
+	ret
+.useful
+	scf
+	ret
+
+; Simulate the entry hit in the backed-up battle struct, then require the
+; reserve to survive until its next move. Carry means it can act.
+AICanActAfterSwitch:
 	ld a, [wActionResultOrTookBattleTurn]
 	and a
-	scf
-	ret nz
-	ld a, [wBattleMonStatus]
-	and (1 << FRZ) | SLP_MASK
-	scf
-	ret nz
-	ld a, [wPlayerBattleStatus2]
-	bit NEEDS_TO_RECHARGE, a
-	scf
-	ret nz
-	ld a, [wAIThreatSeen]
-	and a
-	scf
-	ret z
+	jr nz, .checkFollowUp
+	call AIPlayerCannotAttack
+	jr nz, .checkFollowUp
 	call AICanSurviveNextHit
+	ret nc
+	ld a, [hli]
+	ld b, a
+	ld a, [hld]
+	sub e
+	ld c, a
+	ld a, b
+	sbc d
+	ld [hli], a
+	ld [hl], c
+.checkFollowUp
+	call AICanSurviveNextHit
+	ret c
+	ld hl, wEnemyMonHP
+	ld de, wAIIncomingPriorityDamage
+	call AICompareHP
+	jr c, .tooSlow
+	ld hl, wEnemyMonSpeed
+	ld de, wBattleMonSpeed
+	call AICompareHP
+	ccf
+	ret
+.tooSlow
+	and a
 	ret
 
 AIChooseReserve:
@@ -396,15 +459,15 @@ AIChooseReserve:
 	ld a, [wAIProbeSlot]
 	ld hl, wEnemyPartyCount
 	cp [hl]
-	jr nc, .finished
+	jp nc, .finished
 	ld hl, wAIProbeMon + wEnemyMonPartyPos - wEnemyMon
 	cp [hl]
-	jr z, .next
+	jp z, .next
 	call AIPartyMonAddress
 	inc hl
 	ld a, [hli]
 	or [hl]
-	jr z, .next
+	jp z, .next
 	dec hl
 	dec hl
 	call AILoadReserve
@@ -415,14 +478,7 @@ AIChooseReserve:
 	ld a, [wEnemyMonStatus]
 	and (1 << FRZ) | SLP_MASK
 	jr nz, .next
-	; A voluntary switch must survive entry. During the cooldown, only
-	; use a reserve expected to survive long enough to take its own turn.
-	call AICanSurviveNextHit
-	jr nc, .next
-	ld a, [wAISwitchCooldown]
-	and a
-	jr z, .score
-	call AICanTakeTwoHits
+	call AICanActAfterSwitch
 	jr nc, .next
 .score
 	callfar AIEnemyTrainerChooseMoves
@@ -431,6 +487,16 @@ AIChooseReserve:
 	ld a, [wAIForcedReplacement]
 	and a
 	jr nz, .rank
+	ld hl, wAIBestAttackDamage
+	ld a, [hli]
+	or [hl]
+	jr nz, .checkReturn
+	call AIHasUsefulMoveScore
+	jr nc, .next
+	ld a, b
+	add 12 ; the reserve can make progress with a status move
+	ld b, a
+.checkReturn
 	ld a, [wAIProbeSlot]
 	inc a
 	ld hl, wAILastSwitchOut
@@ -442,23 +508,56 @@ AIChooseReserve:
 	ld b, a
 .rank
 	call AIApplyBossReservePlan
+	ld a, [wAIForcedReplacement]
+	and a
+	call nz, AIAccountForReplacementOrder
 	ld hl, wAIReserveScore
 	ld a, b
 	cp [hl]
 	jr c, .next
+	jr nz, .newBest
+	ld a, [wAIForcedReplacement]
+	and a
 	jr z, .next
-	ld [hl], a
+	ld hl, wAIReserveIncomingDamage
+	ld de, wAIIncomingDamage
+	call AICompareHP
+	jr c, .next
+.newBest
+	ld a, b
+	ld [wAIReserveScore], a
+	ld hl, wAIIncomingDamage
+	ld a, [hli]
+	ld [wAIReserveIncomingDamage], a
+	ld a, [hl]
+	ld [wAIReserveIncomingDamage + 1], a
 	ld a, [wAIProbeSlot]
 	inc a
 	ld [wAIReserveSlot], a
 .next
 	ld hl, wAIProbeSlot
 	inc [hl]
-	jr .loop
+	jp .loop
 .finished
 	xor a
 	ld [wAIProbingReserve], a
 	jp AIRestoreActive
+
+; Discount damage a replacement is unlikely to deliver before fainting.
+AIAccountForReplacementOrder:
+	call AICanSurviveNextHit
+	ret c
+	ld hl, wEnemyMonHP
+	ld de, wAIIncomingPriorityDamage
+	call AICompareHP
+	jr c, .likelyFaint
+	ld hl, wEnemyMonSpeed
+	ld de, wBattleMonSpeed
+	call AICompareHP
+	ret nc
+.likelyFaint
+	ld b, 1
+	ret
 
 AIApplyBossReservePlan:
 	ld a, [wTrainerClass]
@@ -808,6 +907,7 @@ AIEstimateThreat:
 	xor a
 	ld [wCriticalHitOrOHKO], a
 	ld [wAIThreatSeen], a
+	ld [wAIThreatCoveredTypes], a
 	ld [wAIIncomingCategory], a
 	ld hl, wAIIncomingDamage
 	ld [hli], a
@@ -832,15 +932,21 @@ AIEstimateThreat:
 	pop af
 	and a
 	call nz, .known
-	jr .restore
+	ld a, [wAIForcedReplacement]
+	and a
+	jr z, .restore
+	; A revealed coverage move does not rule out an attack matching the
+	; player's type. Account for that possibility when choosing a replacement.
 .infer
 	ld a, [wBattleMonType1]
-	call .inferred
+	ld c, 1
+	call .maybeInfer
 	ld a, [wBattleMonType1]
 	ld b, a
 	ld a, [wBattleMonType2]
 	cp b
-	call nz, .inferred
+	ld c, 2
+	call nz, .maybeInfer
 .restore
 	ld hl, wAIPlayerMoveBackup
 	ld de, wPlayerMoveNum
@@ -870,7 +976,25 @@ AIEstimateThreat:
 	ld de, wPlayerMoveNum
 	ld a, BANK(Moves)
 	call FarCopyData
+	ld a, [wPlayerMoveType]
+	ld b, a
+	ld hl, wAIThreatCoveredTypes
+	ld a, [wBattleMonType1]
+	cp b
+	jr nz, .checkSecondType
+	set 0, [hl]
+.checkSecondType
+	ld a, [wBattleMonType2]
+	cp b
+	jr nz, .estimate
+	set 1, [hl]
 	jr .estimate
+.maybeInfer
+	ld b, a
+	ld a, [wAIThreatCoveredTypes]
+	and c
+	ret nz
+	ld a, b
 .inferred
 	ld [wPlayerMoveType], a
 	xor a
@@ -1015,6 +1139,11 @@ AIValueAttackOutcome:
 	jr z, .flinch
 	cp FLINCH_SIDE_EFFECT2
 	jr z, .flinch
+	cp ATTACK_DOWN_SIDE_EFFECT
+	jr c, .checkStatus
+	cp ACCURACY_DOWN_SIDE_EFFECT_ALWAYS + 1
+	jr c, .statDrop
+.checkStatus
 	ld b, a
 	ld a, [wBattleMonStatus]
 	and a
@@ -1044,6 +1173,16 @@ REPT 5
 	srl h
 	rr l
 ENDR
+	add hl, de
+	ld d, h
+	ld e, l
+	ret
+.statDrop
+	push de
+	call AIStatDropValue
+	ld h, d
+	ld l, e
+	pop de
 	add hl, de
 	ld d, h
 	ld e, l
@@ -1120,4 +1259,105 @@ ENDR
 	add hl, de
 	ld d, h
 	ld e, l
+	ret
+
+; Estimate the payoff of a stat drop in HP. Damaging moves add this to their
+; damage, while status moves use it directly.
+AIStatDropValue:
+	call AIPlayerCannotAttack
+	jp nz, .none
+	ld a, [wPlayerBattleStatus2]
+	bit HAS_SUBSTITUTE_UP, a
+	jp nz, .none
+	ld a, [wEnemyMoveEffect]
+	cp ATTACK_DOWN_SIDE_EFFECT
+	jr nc, .secondary
+	ld hl, wPlayerBattleStatus2
+	bit PROTECTED_BY_MIST, [hl]
+	jp nz, .none
+	cp ATTACK_DOWN2_EFFECT
+	jr nc, .twoStages
+	sub ATTACK_DOWN1_EFFECT
+	jr .statIndex
+.twoStages
+	sub ATTACK_DOWN2_EFFECT
+	jr .statIndex
+.secondary
+	sub ATTACK_DOWN_SIDE_EFFECT
+.statIndex
+	ld c, a
+	ld b, 0
+	ld hl, wPlayerMonStatMods
+	add hl, bc
+	ld a, [hl]
+	cp 2
+	jr c, .none
+	ld b, a
+	ld de, wBattleMonHP
+	ld a, c
+	cp MOD_ACCURACY
+	jr z, .accuracy
+	cp MOD_ATTACK
+	jr z, .physicalThreat
+	cp MOD_SPCLATK
+	jr z, .specialThreat
+	cp MOD_DEFENSE
+	jr z, .defense
+	cp MOD_SPCLDEF
+	jr z, .defense
+	ld c, 4 ; smaller bonus for Speed and Evasion
+	jr .estimate
+.defense
+	ld c, 3 ; a defensive drop makes follow-up damage more valuable
+	jr .estimate
+.physicalThreat
+	ld a, [wAIIncomingCategory]
+	cp 1
+	jr nz, .none
+	jr .reduceThreat
+.specialThreat
+	ld a, [wAIIncomingCategory]
+	cp 2
+	jr nz, .none
+	jr .reduceThreat
+.accuracy
+	ld a, [wPlayerBattleStatus2]
+	bit USING_X_ACCURACY, a
+	jr nz, .none
+.reduceThreat
+	; Discounting the next hit matters most against a dangerous opponent.
+	push bc
+	ld hl, wBattleMonHP
+	ld de, wAIIncomingDamage
+	call AICompareHP
+	pop bc
+	ld de, wBattleMonHP
+	jr c, .threatValue
+	ld de, wAIIncomingDamage
+.threatValue
+	ld c, 2
+.estimate
+	call AILoadHP
+	ld a, b
+	cp BASE_STAT_LEVEL
+	jr nc, .checkChance
+	inc c ; diminishing returns for repeated drops
+.checkChance
+	ld a, [wEnemyMoveEffect]
+	cp ATTACK_DOWN_SIDE_EFFECT
+	jr c, .scale
+	cp ACCURACY_DOWN_SIDE_EFFECT_ALWAYS
+	jr z, .scale
+	inc c
+	inc c ; most damaging stat drops have a one-in-three chance
+.scale
+	srl d
+	rr e
+	dec c
+	jr nz, .scale
+	and a ; the move still has to hit
+	ret
+.none
+	ld de, 0
+	and a
 	ret

@@ -227,12 +227,12 @@ class Battle:
         self.set("wPlayerMovePower", power)
         self.run("AIObservePlayerAttack")
 
-    def load_trainer(self, trainer):
+    def load_trainer(self, trainer, *, encounter=1):
         number = TRAINERS[trainer]
         self.set("wIsInBattle", 2)
         self.set("wTrainerClass", number)
         self.set("wCurOpponent", 200 + number)
-        self.set("wTrainerNo", 1)
+        self.set("wTrainerNo", encounter)
         self.set("wLoneAttackNo", 0)
         self.run("ReadTrainer", frames=40)
 
@@ -471,22 +471,93 @@ class TrainerAITest(unittest.TestCase):
                 self.assertEqual(self.b.get("wAINextEnemySlot"), 3)
                 self.assertEqual(self.b.get("wAISwitchCooldown"), 2)
 
-    def test_only_a_revealed_emergency_can_break_cooldown(self):
+    def test_revealed_lethal_attack_does_not_break_cooldown(self):
         self.b.setup(moves=("TACKLE",), types=("WATER",), hp=20)
         self.b.set("wAICount", 0)
         self.b.set("wEnemyPartyCount", 2)
         self.b.pokemon("wEnemyMon2", types=("GROUND",), moves=("EARTHQUAKE",))
         self.b.pokemon("wBattleMon", types=("ELECTRIC",))
-        self.b.set("wAISwitchCooldown", 2)
-        self.assertEqual(self.b.turn()[1], 0)
         self.b.reveal("THUNDERBOLT")
-        self.b.set("wBattleMonStatus", 2)
         self.b.set("wAISwitchCooldown", 2)
-        self.assertEqual(self.b.turn()[1], 0)
-        self.b.set("wBattleMonStatus", 0)
+        for remaining in (1, 0):
+            self.assertEqual(self.b.turn()[1], 0)
+            self.assertEqual(self.b.get("wAISwitchCooldown"), remaining)
         self.assertEqual(self.b.turn()[1], 255)
         self.assertEqual(self.b.get("wAINextEnemySlot"), 2)
         self.assertEqual(self.b.get("wAISwitchCooldown"), 2)
+
+    def test_voluntary_switch_requires_evidence_and_a_follow_up_turn(self):
+        self.b.setup(moves=("TACKLE",), types=("WATER",), hp=100)
+        self.b.set("wAICount", 0)
+        self.b.set("wEnemyPartyCount", 2)
+        self.b.pokemon("wEnemyMon2", types=("GROUND",), moves=("EARTHQUAKE",))
+        self.b.pokemon("wBattleMon", types=("ELECTRIC",))
+        self.assertEqual(self.b.turn()[1], 0)
+
+        self.b.reveal("THUNDERBOLT")
+        self.b.pokemon("wEnemyMon2", hp=100, types=("NORMAL",), moves=("EARTHQUAKE",),
+                       speed=50)
+        self.assertEqual(self.b.turn()[1], 0)  # Survives entry, then faints before acting.
+        self.b.pokemon("wEnemyMon2", types=("GROUND",), moves=("EARTHQUAKE",))
+        self.assertEqual(self.b.turn()[1], 255)
+        self.assertEqual(self.b.get("wAINextEnemySlot"), 2)
+
+    def test_accuracy_drop_can_make_sand_attack_the_better_move(self):
+        self.b.setup(moves=("QUICK_ATTACK", "SAND_ATTACK"), types=("FLYING",), hp=145)
+        self.b.pokemon("wBattleMon", hp=200, types=("ELECTRIC", "GRASS"),
+                       moves=("THUNDERBOLT",))
+        self.b.reveal("THUNDERBOLT")
+        self.assertEqual(self.b.pick(), MOVES["SAND_ATTACK"])
+
+        self.b.array("wPlayerMonStatMods", [7, 7, 7, 7, 7, 1, 7])
+        self.assertEqual(self.b.pick(), MOVES["QUICK_ATTACK"])
+
+        self.b.array("wPlayerMonStatMods", [7] * 7)
+        self.b.set("wPlayerBattleStatus2", 1)  # X Accuracy.
+        self.assertEqual(self.b.pick(), MOVES["QUICK_ATTACK"])
+
+    def test_enemy_sand_attack_drop_ignores_old_failure_roll(self):
+        self.b.setup(moves=("SAND_ATTACK",))
+        bank, address = SYMBOLS["Moves"]
+        effect = self.b.io[bank, address + (MOVES["SAND_ATTACK"] - 1) * 6 + 1]
+        self.b.set("wEnemyMoveEffect", effect)
+        self.b.set("hWhoseTurn", 1)
+        bank, address = SYMBOLS["Random"]
+        self.b.io[bank, address:address + 2] = [0xAF, 0xC9]  # xor a / ret
+        self.b.run("StatModifierDownEffect", frames=240, interactive=True)
+        self.assertEqual(self.b.io[self.b.address("wPlayerMonStatMods") + 5], 6)
+
+    def test_weakened_pokemon_can_stay_to_get_one_more_attack(self):
+        self.b.setup(moves=("TACKLE",), types=("WATER",), hp=20, speed=100)
+        self.b.set("wAICount", 0)
+        self.b.set("wEnemyPartyCount", 2)
+        self.b.pokemon("wEnemyMon2", types=("GROUND",), moves=("TACKLE",), attack=30)
+        self.b.pokemon("wBattleMon", types=("ELECTRIC",), speed=80)
+        self.b.reveal("THUNDERBOLT")
+
+        self.assertEqual(self.b.turn(), (MOVES["TACKLE"], 0))
+        self.b.word("wEnemyMonSpeed", 40)
+        self.assertEqual(self.b.turn()[1], 255)
+        self.assertEqual(self.b.get("wAINextEnemySlot"), 2)
+
+    def test_lavender_rival_replaces_pidgeotto_with_exeggcute_against_dugtrio(self):
+        self.b.setup(trainer="RIVAL2")
+        self.b.load_trainer("RIVAL2", encounter=4)
+        self.b.send_out(1)
+        self.b.word("wEnemyMonHP", 0)
+        self.b.word("wEnemyMon1HP", 0)
+        self.b.pokemon("wBattleMon", hp=60, types=("GROUND",), level=35,
+                       attack=74, defense=38, speed=83, moves=("SLASH", "DIG"))
+        self.b.reveal("DIG")
+        self.b.run("AIChooseForcedReplacement", frames=25)
+        self.assertEqual(self.b.get("wAINextEnemySlot"), 3)
+
+        # A revealed Normal attack must leave room for plausible Ground coverage.
+        self.b.array("wAIRevealedMoves", [0, 0])
+        self.b.reveal("SLASH")
+        self.b.set("wPartyCount", 1)
+        self.b.run("ReplaceFaintedEnemyMon", frames=480, interactive=True)
+        self.assertEqual(self.b.get("wEnemyMonPartyPos"), 2)
 
     def test_six_member_reserve_search_has_a_frame_budget(self):
         self.b.setup(moves=("TACKLE", "SURF", "POUND", "SLASH"), hp=20, types=("WATER",))

@@ -67,8 +67,12 @@ AIEnemyTrainerChooseMoves:
 	call .readMove
 	ld a, [wEnemyMoveEffect]
 	cp EXPLODE_EFFECT
-	ld a, 0
-	jr z, .classifyMove ; compare self-KO moves after regular attacks
+	jr nz, .readPower
+	ld a, [wAIProbingReserve]
+	and a
+	jr nz, .lowerScore
+	jr .classifyMove ; compare self-KO moves after regular attacks
+.readPower
 	ld a, [wEnemyMovePower]
 .classifyMove
 	ld b, a
@@ -122,10 +126,18 @@ AIEnemyTrainerChooseMoves:
 	inc c
 	ld a, c
 	cp NUM_MOVES
-	jr nz, .moveLoop
+	jp nz, .moveLoop
 	ld a, [wAIProbingReserve]
 	and a
+	jr z, .checkStatusPass
+	ld a, [wAIForcedReplacement]
+	and a
 	jr nz, .restore
+	ld hl, wAIBestAttackDamage
+	ld a, [hli]
+	or [hl]
+	jr nz, .restore ; status is a fallback if the reserve has no damaging option
+.checkStatusPass
 	ld a, [wAIScoringStatus]
 	and a
 	jr nz, .restore
@@ -262,9 +274,9 @@ AIGetStatusMoveScore:
 	cp PARALYZE_EFFECT
 	jr z, .paralyze
 	cp POISON_EFFECT
-	jr z, .poison
+	jp z, .poison
 	cp CONFUSION_EFFECT
-	jr z, .confuse
+	jp z, .confuse
 	cp LEECH_SEED_EFFECT
 	jp z, .seed
 	cp HAZE_EFFECT
@@ -277,6 +289,15 @@ AIGetStatusMoveScore:
 	jp z, .useless
 	cp SWITCH_AND_TELEPORT_EFFECT
 	jp z, .useless
+	cp ATTACK_DOWN1_EFFECT
+	jr c, .checkBoost
+	cp EVASION_DOWN1_EFFECT + 1
+	jr c, .statDrop
+	cp ATTACK_DOWN2_EFFECT
+	jr c, .checkBoost
+	cp EVASION_DOWN2_EFFECT + 1
+	jr c, .statDrop
+.checkBoost
 	cp ATTACK_UP1_EFFECT
 	jr c, .fallback
 	cp EVASION_UP1_EFFECT + 1
@@ -289,6 +310,8 @@ AIGetStatusMoveScore:
 	ld de, 1 ; use other situational moves mostly as a fallback
 	scf
 	ret
+.statDrop
+	jpfar AIStatDropValue
 
 .sleep
 	ld a, [wPlayerBattleStatus2]

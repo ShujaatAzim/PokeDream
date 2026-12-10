@@ -7,6 +7,7 @@
   * Lasses have "cuter" Pokémon like they did before, but also favor gentler moves.
   * Team Rocket Grunts favor "sinister" moves and Pokémon and underhanded tactics:
     * Going twice in a row, ignoring speed differences?
+- Removed 25% chance for enemy AI stat change moves to fail.
 
 ## Combat
 
@@ -16,6 +17,8 @@
 - Move choices now account for priority, secondary effects, recoil, and the turns spent charging or recharging.
 - Trainers use setup moves when they improve a follow-up attack and favor a reliable knockout when one is available.
 - Trainers prioritize damaging moves against sleeping, frozen, flinching, or recharging targets whenever an attack can deal damage.
+- Trainers weigh useful stat drops alongside immediate damage. Accuracy drops gain value against dangerous attacks, and Defense or Special Defense drops can set up stronger follow-up hits, including from a reserve.
+- Enemy stat drops no longer have an extra 25% failure roll. When Sand Attack lands and the target's Accuracy can be lowered, the drop applies for either side.
 - Trainer Pokémon now spend PP. Remaining PP persists through switches, and Pokémon use Struggle when they run out of usable moves.
 - Trainers are smarter with some specific moves:
   * Dream Eater is only used on sleeping Pokémon.
@@ -34,12 +37,11 @@
 
 - Trainers choose between attacking, using an item, and switching before turn order is resolved.
 - Trainers are more likely to heal when doing so buys another useful turn. Item limits apply to the whole battle.
-- All trainers compare their remaining Pokémon to pick a favorable replacement after a faint.
-- Trainers that can switch voluntarily compare their healthy reserves and look for a clear matchup improvement.
+- All trainers compare their remaining Pokémon to pick a favorable replacement after a faint, favoring reserves that can move before a likely knockout.
+- Voluntary switching accounts for the incoming hit and whether the reserve can make progress on its next turn. Staying in gets extra weight when the active Pokémon has a useful move or the opposing threat is only inferred.
+- A weakened Pokémon facing a likely knockout is less likely to switch if it can make a useful move first. A revealed priority move that could knock it out can take away that reason to stay.
 - Trainers remember revealed attacks and use visible battle conditions to estimate which threats they might face next.
-- Voluntary switches start a two-turn cooldown:
-  * A trainer can switch during this cooldown if a revealed attack threatens an immediate knockout and a reserve can safely take the hit.
-  * Forced replacements after a faint are exempt.
+- Voluntary switches require a full two-turn cooldown. Forced replacements after a faint are exempt.
 
 ## Boss Battles (WIP)
 

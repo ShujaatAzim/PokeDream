@@ -933,6 +933,7 @@ wAIIncomingDamage:: dw
 wAIIncomingPriorityDamage:: dw
 wAIActiveScore:: db
 wAIReserveScore:: db
+wAIReserveIncomingDamage:: dw
 wAIReserveSlot:: db
 wAIForcedReplacement:: db
 wAIProbeSlot:: db
@@ -941,6 +942,7 @@ wAIProbeStages:: ds 7
 wAIProbeFlags:: ds 4 ; battle status 1–3 and Disable
 wAIPlayerMoveBackup:: ds MOVE_LENGTH
 wAIThreatSeen:: db
+wAIThreatCoveredTypes:: db
 wAIThreatMove:: db
 wAIIncomingCategory:: db
 wAIThreatCategory:: db
