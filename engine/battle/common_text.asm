@@ -29,6 +29,10 @@ PrintBeginningBattleText:
 	cp "@"
 	jr z, .wildBattle
 	ld hl, NamedTrainerWantsToFightText
+	ld a, [wTrainerNameWraps]
+	and a
+	jr z, .wildBattle
+	ld hl, WrappedTrainerWantsToFightText
 .wildBattle
 	push hl
 	callfar DrawAllPokeballs
@@ -95,6 +99,10 @@ TrainerWantsToFightText:
 
 NamedTrainerWantsToFightText:
 	text_far _NamedTrainerWantsToFightText
+	text_end
+
+WrappedTrainerWantsToFightText:
+	text_far _WrappedTrainerWantsToFightText
 	text_end
 
 UnveiledGhostText:

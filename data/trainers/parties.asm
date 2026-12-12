@@ -104,7 +104,7 @@ BugCatcherData:
 	db 20, CATERPIE, WEEDLE, VENONAT, 0
 ; Route 1
 	trainer_party
-		trainer_name "JOEY"
+		trainer_name "BENJAMIN"
 		mon 6, CATERPIE
 			moves POISON_STING, POUND
 			nickname "CATY"

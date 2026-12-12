@@ -2257,6 +2257,7 @@ wEXPBarKeepFullFlag:: ds 1
 SECTION "Trainer Display Name", WRAM0
 
 wTrainerDisplayName:: ds TRAINER_DISPLAY_NAME_LENGTH
+wTrainerNameWraps:: db
 
 SECTION "Stack", WRAM0
 

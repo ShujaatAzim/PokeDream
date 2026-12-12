@@ -6,6 +6,7 @@ ReadTrainer:
 	ret nz
 
 	ld [wExtendedTrainerParty], a
+	ld [wTrainerNameWraps], a
 	ld a, "@"
 	ld [wTrainerDisplayName], a
 
@@ -237,6 +238,7 @@ ReadExtendedTrainerName:
 	dec c
 	jr .copyClass
 .addSpace
+	push de
 	ld a, " "
 	ld [de], a
 	inc de
@@ -249,20 +251,22 @@ ReadExtendedTrainerName:
 	ld b, a
 	ld a, c
 	and a
-	jr z, .nameOnly
+	jr z, .wrapName
 	dec c
 	ld a, b
 	ld [de], a
 	inc de
 	jr .copyName
-.nameOnly
-	ld hl, wNameBuffer
-	ld de, wTrainerDisplayName
-	call CopyTrainerPartyString
-	jr .saveName
+.wrapName
+	pop de
+	ld a, 1
+	ld [wTrainerNameWraps], a
+	ld a, "@"
+	jr .writeTerminator
 .terminate
+	pop bc
+.writeTerminator
 	ld [de], a
-.saveName
 	ld hl, wNameBuffer
 	ld de, wTrainerName
 	call CopyTrainerPartyString
