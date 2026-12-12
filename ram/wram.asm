@@ -1203,7 +1203,7 @@ wBattleMon:: battle_struct wBattleMon
 
 wTrainerClass:: db
 
-	ds 1
+wExtendedTrainerParty:: db
 
 wTrainerPicPointer:: dw
 
@@ -2253,6 +2253,10 @@ wEXPBarBaseEXP::      ds 3
 wEXPBarCurEXP::       ds 3
 wEXPBarNeededEXP::    ds 3
 wEXPBarKeepFullFlag:: ds 1
+
+SECTION "Trainer Display Name", WRAM0
+
+wTrainerDisplayName:: ds TRAINER_DISPLAY_NAME_LENGTH
 
 SECTION "Stack", WRAM0
 

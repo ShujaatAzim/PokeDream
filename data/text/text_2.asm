@@ -1260,6 +1260,12 @@ _TrainerWantsToFightText::
 	line "to battle!"
 	prompt
 
+_NamedTrainerWantsToFightText::
+	text_ram wTrainerDisplayName
+	text_start
+	line "wants to battle!"
+	prompt
+
 _UnveiledGhostText::
 	text "SILPH SCOPE"
 	line "unveiled the"

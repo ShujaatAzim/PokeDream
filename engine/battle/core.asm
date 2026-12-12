@@ -1354,7 +1354,7 @@ EnemySendOutFirstMon:
 	ld a, [hl]
 	ld [wEnemyMonSpecies2], a
 	ld [wCurPartySpecies], a
-	call LoadEnemyMonData
+	call LoadEnemyMonForSendOut
 	ld hl, wEnemyMonHP
 	ld a, [hli]
 	ld [wLastSwitchInEnemyMonHP], a
@@ -6303,12 +6303,7 @@ LoadEnemyMonData:
 	inc de
 	dec b
 	jr nz, .copyBaseStatsLoop
-	ld hl, wMonHCatchRate
-	ld a, [hli]
-	ld [de], a
-	inc de
-	ld a, [hl]     ; base exp
-	ld [de], a
+	call LoadEnemyMonRewards
 	ld a, [wEnemyMonSpecies2]
 	ld [wNamedObjectIndex], a
 	call GetMonName
@@ -6316,15 +6311,7 @@ LoadEnemyMonData:
 	ld de, wEnemyMonNick
 	ld bc, NAME_LENGTH
 	call CopyData
-	ld a, [wEnemyMonSpecies2]
-	ld [wPokedexNum], a
-	predef IndexToPokedex
-	ld a, [wPokedexNum]
-	dec a
-	ld c, a
-	ld b, FLAG_SET
-	ld hl, wPokedexSeen
-	predef FlagActionPredef ; mark this mon as seen in the pokedex
+	call MarkEnemyMonSeen
 	ld hl, wEnemyMonLevel
 	ld de, wEnemyMonUnmodifiedLevel
 	ld bc, 1 + NUM_STATS * 2
@@ -6336,6 +6323,40 @@ LoadEnemyMonData:
 	ld [hli], a
 	dec b
 	jr nz, .statModLoop
+	ret
+
+LoadEnemyMonForSendOut:
+	ld a, [wLinkState]
+	and a
+	jp nz, LoadEnemyMonData
+	ld a, [wExtendedTrainerParty]
+	and a
+	jp z, LoadEnemyMonData
+	ldh a, [hWhoseTurn]
+	push af
+	call LoadEnemyMonFromParty
+	pop af
+	ldh [hWhoseTurn], a
+	call LoadEnemyMonRewards
+	jr MarkEnemyMonSeen
+
+LoadEnemyMonRewards:
+	ld a, [wMonHCatchRate]
+	ld [wEnemyMonActualCatchRate], a
+	ld a, [wMonHBaseEXP]
+	ld [wEnemyMonBaseExp], a
+	ret
+
+MarkEnemyMonSeen:
+	ld a, [wEnemyMonSpecies2]
+	ld [wPokedexNum], a
+	predef IndexToPokedex
+	ld a, [wPokedexNum]
+	dec a
+	ld c, a
+	ld b, FLAG_SET
+	ld hl, wPokedexSeen
+	predef FlagActionPredef
 	ret
 
 ; calls BattleTransition to show the battle transition animation and initializes some battle variables

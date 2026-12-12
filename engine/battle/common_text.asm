@@ -22,6 +22,13 @@ PrintBeginningBattleText:
 	ld c, 20
 	call DelayFrames
 	ld hl, TrainerWantsToFightText
+	ld a, [wLinkState]
+	and a
+	jr nz, .wildBattle
+	ld a, [wTrainerDisplayName]
+	cp "@"
+	jr z, .wildBattle
+	ld hl, NamedTrainerWantsToFightText
 .wildBattle
 	push hl
 	callfar DrawAllPokeballs
@@ -84,6 +91,10 @@ EnemyAppearedText:
 
 TrainerWantsToFightText:
 	text_far _TrainerWantsToFightText
+	text_end
+
+NamedTrainerWantsToFightText:
+	text_far _NamedTrainerWantsToFightText
 	text_end
 
 UnveiledGhostText:
