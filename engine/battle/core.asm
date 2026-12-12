@@ -1375,7 +1375,7 @@ EnemySendOutFirstMon:
 	bit BIT_BATTLE_SHIFT, a
 	jr nz, .next4
 	ld hl, TrainerAboutToUseText
-	call PrintText
+	call PrintTrainerMonAnnouncement
 	hlcoord 0, 7
 	lb bc, 8, 1
 	ld a, TWO_OPTION_MENU
@@ -1418,7 +1418,7 @@ EnemySendOutFirstMon:
 	call RunPaletteCommand
 	call GBPalNormal
 	ld hl, TrainerSentOutText
-	call PrintText
+	call PrintTrainerMonAnnouncement
 	ld a, [wEnemyMonSpecies2]
 	ld [wCurPartySpecies], a
 	ld [wCurSpecies], a
@@ -1440,6 +1440,23 @@ EnemySendOutFirstMon:
 	ld [wPartyFoughtCurrentEnemyFlags], a
 	call SaveScreenTilesToBuffer1
 	jp SwitchPlayerMon
+
+PrintTrainerMonAnnouncement:
+	ld a, [wLinkState]
+	and a
+	jr z, .species
+	push hl
+	ld hl, wEnemyMonNick
+	ld de, wNameBuffer
+	ld bc, NAME_LENGTH
+	call CopyData
+	pop hl
+	jp PrintText
+.species
+	ld a, [wEnemyMonSpecies2]
+	ld [wNamedObjectIndex], a
+	call GetMonName
+	jp PrintText
 
 TrainerAboutToUseText:
 	text_far _TrainerAboutToUseText

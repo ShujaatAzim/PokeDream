@@ -913,7 +913,7 @@ _TrainerAboutToUseText::
 	text " is"
 	line "about to use"
 	cont "@"
-	text_ram wEnemyMonNick
+	text_ram wNameBuffer
 	text "!"
 
 	para "Will <PLAYER>"
@@ -924,7 +924,7 @@ _TrainerSentOutText::
 	text_ram wTrainerName
 	text " sent"
 	line "out @"
-	text_ram wEnemyMonNick
+	text_ram wNameBuffer
 	text "!"
 	done
 
