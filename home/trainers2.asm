@@ -1,8 +1,5 @@
 GetTrainerInformation::
 	call GetTrainerName
-	ld a, [wLinkState]
-	and a
-	jr nz, .linkBattle
 	ld a, BANK(TrainerPicAndMoneyPointers)
 	call BankswitchHome
 	ld a, [wTrainerClass]
@@ -23,13 +20,6 @@ GetTrainerInformation::
 	ld a, [hli]
 	ld [de], a
 	jp BankswitchBack
-.linkBattle
-	ld hl, wTrainerPicPointer
-	ld de, RedPicFront
-	ld [hl], e
-	inc hl
-	ld [hl], d
-	ret
 
 GetTrainerName::
 	farjp GetTrainerName_

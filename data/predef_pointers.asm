@@ -55,9 +55,7 @@ PredefPointers::
 	add_predef EvolutionAfterBattle
 	add_predef SaveSAVtoSRAM0
 	add_predef InitOpponent
-	add_predef CableClub_Run
 	add_predef DrawBadges
-	add_predef ExternalClockTradeAnim
 	add_predef BattleTransition
 	add_predef CopyTileIDsFromList
 	add_predef PlayIntro
@@ -66,7 +64,7 @@ PredefPointers::
 	add_predef GetTileAndCoordsInFrontOfPlayer
 	add_predef StatusScreen
 	add_predef StatusScreen2
-	add_predef InternalClockTradeAnim
+	add_predef NPCTradeAnimation
 	add_predef TrainerEngage
 	add_predef IndexToPokedex
 	add_predef DisplayPicCenteredOrUpperRight
@@ -87,7 +85,6 @@ PredefPointers::
 	add_predef LoadTownMap_Nest
 	add_predef PrintMonType
 	add_predef EmotionBubble
-	add_predef EmptyFunc ; return immediately
 	add_predef AskName
 	add_predef PewterGuys
 	add_predef SaveSAVtoSRAM2

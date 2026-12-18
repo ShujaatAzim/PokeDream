@@ -226,10 +226,7 @@ MACRO script_prize_vendor
 	db TX_SCRIPT_PRIZE_VENDOR
 ENDM
 
-	const TX_SCRIPT_CABLE_CLUB_RECEPTIONIST ; $f6
-MACRO script_cable_club_receptionist
-	db TX_SCRIPT_CABLE_CLUB_RECEPTIONIST
-ENDM
+	const_skip ; $f6
 
 	const TX_SCRIPT_VENDING_MACHINE ; $f5
 MACRO script_vending_machine

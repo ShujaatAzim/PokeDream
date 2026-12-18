@@ -1,5 +1,4 @@
 ViridianPokecenter_Script:
-	call Serial_TryEstablishingExternallyClockedConnection
 	jp EnableAutoTextBoxDrawing
 
 ViridianPokecenter_TextPointers:
@@ -24,7 +23,8 @@ ViridianPokecenterCooltrainerMText:
 	text_end
 
 ViridianPokecenterLinkReceptionistText:
-	script_cable_club_receptionist
+	text_far _TradingRoomClosedText
+	text_end
 
 ViridianPokecenterOfficerJennyText:
 	text_far _ViridianPokecenterOfficerJennyText

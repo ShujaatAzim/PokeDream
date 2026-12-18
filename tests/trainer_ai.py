@@ -632,6 +632,8 @@ class TrainerAITest(unittest.TestCase):
         self.assertEqual(self.b.trace_turn("Agatha sleep", 1, "SPLASH"), [
             ("player move", MOVES["SPLASH"]), ("trainer move", MOVES["HYPNOSIS"]),
         ])
+        self.assertNotEqual(self.b.get("wBattleMonStatus") & 7, 0)
+        self.b.set("wBattleMonStatus", 3)  # Fix the duration so both turns exercise Dream Eater.
         for turn in (2, 3):
             sleep = self.b.get("wBattleMonStatus") & 7
             self.assertGreater(sleep, 1)
@@ -658,6 +660,7 @@ class TrainerAITest(unittest.TestCase):
         self.assertEqual(self.b.read_word("wEnemyMonHP"), self.b.read_word("wEnemyMonMaxHP"))
         self.assertEqual(self.b.get("wAISwitchCooldown"), 2)
         for turn, move in ((2, "EARTHQUAKE"), (3, "SPLASH")):
+            self.b.set("wPlayerConfusedCounter", 1)  # Let any confusion expire before the move.
             actions = self.b.trace_turn("Agatha switch", turn, move, slot=turn - 2)
             self.assertTrue(any(action == "trainer move" for action, _ in actions))
             self.assertEqual(self.b.get("wEnemyMonPartyPos"), 1)
@@ -697,17 +700,15 @@ class TrainerAITest(unittest.TestCase):
         self.assertEqual(self.b.get("wEnemyMonStatus"), 0)
         self.assertEqual(self.b.get("wAICount"), 1)
 
-    def test_wild_and_link_skip_trainer_policy_and_pp(self):
+    def test_wild_battles_skip_trainer_policy_and_pp(self):
         self.b.setup(moves=("TACKLE",))
-        for in_battle, link_state in ((1, 0), (2, 4)):
-            self.b.set("wIsInBattle", in_battle)
-            self.b.set("wLinkState", link_state)
-            self.b.set("wAIAction", 23)
-            self.b.set("wEnemySelectedMove", MOVES["TACKLE"])
-            self.b.run("AIPrepareTrainerTurn")
-            self.b.run("AITrainerSpendPP")
-            self.assertEqual(self.b.get("wAIAction"), 23)
-            self.assertEqual(self.b.get("wEnemyMonPP"), 10)
+        self.b.set("wIsInBattle", 1)
+        self.b.set("wAIAction", 23)
+        self.b.set("wEnemySelectedMove", MOVES["TACKLE"])
+        self.b.run("AIPrepareTrainerTurn")
+        self.b.run("AITrainerSpendPP")
+        self.assertEqual(self.b.get("wAIAction"), 23)
+        self.assertEqual(self.b.get("wEnemyMonPP"), 10)
 
 
 if __name__ == "__main__":

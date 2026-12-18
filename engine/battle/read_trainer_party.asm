@@ -1,10 +1,5 @@
 ReadTrainer:
-
-; don't change any moves in a link battle
-	ld a, [wLinkState]
-	and a
-	ret nz
-
+	xor a
 	ld [wExtendedTrainerParty], a
 	ld [wTrainerNameWraps], a
 	ld a, "@"

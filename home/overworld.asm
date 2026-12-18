@@ -106,24 +106,6 @@ OverworldLoopLessDelay::
 	lda_coord 8, 9
 	ld [wTilePlayerStandingOn], a ; checked when using Surf for forbidden tile pairs
 	call DisplayTextID ; display either the start menu or the NPC/sign text
-	ld a, [wEnteringCableClub]
-	and a
-	jr z, .checkForOpponent
-	dec a
-	ld a, 0
-	ld [wEnteringCableClub], a
-	jr z, .changeMap
-; XXX can this code be reached?
-	predef LoadSAV
-	ld a, [wCurMap]
-	ld [wDestinationMap], a
-	call PrepareForSpecialWarp
-	ld a, [wCurMap]
-	call SwitchToMapRomBank ; switch to the ROM bank of the current map
-	ld hl, wCurMapTileset
-	set BIT_NO_PREVIOUS_MAP, [hl]
-.changeMap
-	jp EnterMap
 .checkForOpponent
 	ld a, [wCurOpponent]
 	and a
@@ -2016,8 +1998,6 @@ LoadMapHeader::
 	res BIT_NO_PREVIOUS_MAP, a
 	ld [wCurMapTileset], a
 	ldh [hPreviousTileset], a
-	bit BIT_NO_PREVIOUS_MAP, b
-	ret nz
 	ld hl, MapHeaderPointers
 	ld a, [wCurMap]
 	sla a
@@ -2032,6 +2012,12 @@ LoadMapHeader::
 	ld a, [hli]
 	ld h, [hl]
 	ld l, a ; hl = base of map header
+	bit BIT_NO_PREVIOUS_MAP, b
+	jr z, .loadHeader
+	; Saved map pointers may refer to a previous build of the ROM.
+	call SavedMapHeaderMatches
+	ret z
+.loadHeader
 	ld de, wCurMapHeader
 	ld c, wCurMapHeaderEnd - wCurMapHeader
 .copyFixedHeaderLoop
@@ -2279,6 +2265,23 @@ LoadMapHeader::
 	pop af
 	ldh [hLoadedROMBank], a
 	ld [MBC1RomBank], a
+	ret
+
+; Compare the saved map header against the ROM header at hl, preserving hl.
+SavedMapHeaderMatches:
+	push hl
+	ld de, wCurMapHeader
+	ld c, wCurMapHeaderEnd - wCurMapHeader
+.loop
+	ld a, [de]
+	cp [hl]
+	jr nz, .done
+	inc de
+	inc hl
+	dec c
+	jr nz, .loop
+.done
+	pop hl
 	ret
 
 ; function to copy map connection data from ROM to WRAM

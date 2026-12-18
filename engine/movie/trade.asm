@@ -1,23 +1,9 @@
-InternalClockTradeAnim:
-; Do the trading animation with the player's gameboy on the left.
-; In-game trades and internally clocked link cable trades use this.
+NPCTradeAnimation:
 	ld a, [wTradedPlayerMonSpecies]
 	ld [wLeftGBMonSpecies], a
 	ld a, [wTradedEnemyMonSpecies]
 	ld [wRightGBMonSpecies], a
-	ld de, InternalClockTradeFuncSequence
-	jr TradeAnimCommon
-
-ExternalClockTradeAnim:
-; Do the trading animation with the player's gameboy on the right.
-; Externally clocked link cable trades use this.
-	ld a, [wTradedEnemyMonSpecies]
-	ld [wLeftGBMonSpecies], a
-	ld a, [wTradedPlayerMonSpecies]
-	ld [wRightGBMonSpecies], a
-	ld de, ExternalClockTradeFuncSequence
-
-TradeAnimCommon:
+	ld de, NPCTradeAnimationSequence
 	ld a, [wOptions]
 	push af
 	ldh a, [hSCY]
@@ -65,11 +51,7 @@ MACRO tradefunc
 	db (\1TradeFunc - TradeFuncPointerTable) / 2
 ENDM
 
-; The functions in the sequences below are executed in order by TradeFuncCommon.
-; They are from opposite perspectives. The external clock one makes use of
-; Trade_SwapNames to swap the player and enemy names for some functions.
-
-InternalClockTradeFuncSequence:
+NPCTradeAnimationSequence:
 	tradefunc LoadTradingGFXAndMonNames
 	tradefunc Trade_ShowPlayerMon
 	tradefunc Trade_DrawOpenEndOfLinkCable
@@ -88,30 +70,6 @@ InternalClockTradeFuncSequence:
 	tradefunc Trade_Cleanup
 	db -1 ; end
 
-ExternalClockTradeFuncSequence:
-	tradefunc LoadTradingGFXAndMonNames
-	tradefunc Trade_ShowClearedWindow
-	tradefunc PrintTradeWillTradeText
-	tradefunc PrintTradeFarewellText
-	tradefunc Trade_SwapNames
-	tradefunc Trade_AnimLeftToRight
-	tradefunc Trade_SwapNames
-	tradefunc Trade_ShowClearedWindow
-	tradefunc Trade_DrawOpenEndOfLinkCable
-	tradefunc Trade_ShowEnemyMon
-	tradefunc Trade_SlideTextBoxOffScreen
-	tradefunc Trade_ShowPlayerMon
-	tradefunc Trade_DrawOpenEndOfLinkCable
-	tradefunc Trade_AnimateBallEnteringLinkCable
-	tradefunc Trade_SwapNames
-	tradefunc Trade_AnimRightToLeft
-	tradefunc Trade_SwapNames
-	tradefunc Trade_Delay100
-	tradefunc Trade_ShowClearedWindow
-	tradefunc PrintTradeWentToText
-	tradefunc Trade_Cleanup
-	db -1 ; end
-
 TradeFuncPointerTable:
 	addtradefunc LoadTradingGFXAndMonNames
 	addtradefunc Trade_ShowPlayerMon
@@ -126,10 +84,7 @@ TradeFuncPointerTable:
 	addtradefunc PrintTradeForSendsText
 	addtradefunc PrintTradeFarewellText
 	addtradefunc PrintTradeTakeCareText
-	addtradefunc PrintTradeWillTradeText
 	addtradefunc Trade_Cleanup
-	addtradefunc Trade_SlideTextBoxOffScreen
-	addtradefunc Trade_SwapNames
 
 Trade_Delay100:
 	ld c, 100
@@ -200,20 +155,6 @@ Trade_LoadMonPartySpriteGfx:
 	ld a, %11010000
 	ldh [rOBP1], a
 	farjp LoadMonPartySpriteGfx
-
-Trade_SwapNames:
-	ld hl, wPlayerName
-	ld de, wBuffer
-	ld bc, NAME_LENGTH
-	call CopyData
-	ld hl, wLinkEnemyTrainerName
-	ld de, wPlayerName
-	ld bc, NAME_LENGTH
-	call CopyData
-	ld hl, wBuffer
-	ld de, wLinkEnemyTrainerName
-	ld bc, NAME_LENGTH
-	jp CopyData
 
 Trade_Cleanup:
 	xor a
@@ -532,7 +473,7 @@ Trade_DrawRightGameboy:
 	ld c, 7
 	call TextBoxBorder
 	hlcoord 7, 2
-	ld de, wLinkEnemyTrainerName
+	ld de, wTradePartnerName
 	call PlaceString
 
 	jp DelayFrame
@@ -776,10 +717,7 @@ Trade_ShowClearedWindow:
 	ret
 
 Trade_SlideTextBoxOffScreen:
-; Slides the window right until it's off screen. The window usually just has
-; a text box at the bottom when this is called. However, when this is called
-; after Trade_ShowEnemyMon in the external clock sequence, there is a mon pic
-; above the text box and it is also scrolled off the screen.
+; Slide the trade text off the right side of the screen.
 	ld c, 50
 	call DelayFrames
 .loop
@@ -848,22 +786,6 @@ PrintTradeTakeCareText:
 
 TradeTakeCareText:
 	text_far _TradeTakeCareText
-	text_end
-
-PrintTradeWillTradeText:
-	ld hl, TradeWillTradeText
-	call PrintText
-	call Trade_Delay80
-	ld hl, TradeforText
-	call PrintText
-	jp Trade_Delay80
-
-TradeWillTradeText:
-	text_far _TradeWillTradeText
-	text_end
-
-TradeforText:
-	text_far _TradeforText
 	text_end
 
 Trade_ShowAnimation:

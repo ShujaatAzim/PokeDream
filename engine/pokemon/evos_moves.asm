@@ -66,32 +66,12 @@ Evolution_PartyMonLoop: ; loop over party mons
 	ld a, [hli]
 	and a ; have we reached the end of the evolution data?
 	jr z, Evolution_PartyMonLoop
-	ld b, a ; evolution type
-	cp EVOLVE_TRADE
-	jr z, .checkTradeEvo
-; not trade evolution
-	ld a, [wLinkState]
-	cp LINK_STATE_TRADING
-	jr z, Evolution_PartyMonLoop ; if trading, go the next mon
-	ld a, b
 	cp EVOLVE_ITEM
 	jr z, .checkItemEvo
 	ld a, [wForceEvolution]
 	and a
 	jr nz, Evolution_PartyMonLoop
-	ld a, b
-	cp EVOLVE_LEVEL
-	jr z, .checkLevel
-.checkTradeEvo
-	ld a, [wLinkState]
-	cp LINK_STATE_TRADING
-	jp nz, .nextEvoEntry1 ; if not trading, go to the next evolution entry
-	ld a, [hli] ; level requirement
-	ld b, a
-	ld a, [wLoadedMonLevel]
-	cp b ; is the mon's level greater than the evolution requirement?
-	jp c, Evolution_PartyMonLoop ; if so, go the next mon
-	jr .doEvolution
+	jr .checkLevel
 .checkItemEvo
 	ld a, [hli]
 	; Bug: Wild encounters can cause stone evolutions without
@@ -214,7 +194,7 @@ Evolution_PartyMonLoop: ; loop over party mons
 	predef SetPartyMonTypes
 	ld a, [wIsInBattle]
 	and a
-	call z, Evolution_ReloadTilesetTilePatterns
+	call z, ReloadTilesetTilePatterns
 	predef IndexToPokedex
 	ld a, [wPokedexNum]
 	dec a
@@ -248,9 +228,6 @@ Evolution_PartyMonLoop: ; loop over party mons
 	pop hl
 	pop af
 	ldh [hTileAnimations], a
-	ld a, [wLinkState]
-	cp LINK_STATE_TRADING
-	ret z
 	ld a, [wIsInBattle]
 	and a
 	ret nz
@@ -295,7 +272,7 @@ CancelledEvolution:
 	call PrintText
 	call ClearScreen
 	pop hl
-	call Evolution_ReloadTilesetTilePatterns
+	call ReloadTilesetTilePatterns
 	jp Evolution_PartyMonLoop
 
 EvolvedText:
@@ -313,12 +290,6 @@ StoppedEvolvingText:
 IsEvolvingText:
 	text_far _IsEvolvingText
 	text_end
-
-Evolution_ReloadTilesetTilePatterns:
-	ld a, [wLinkState]
-	cp LINK_STATE_TRADING
-	ret z
-	jp ReloadTilesetTilePatterns
 
 LearnMoveFromLevelUp:
 	ld hl, EvosMovesPointerTable

@@ -37,7 +37,7 @@ TextPredefs::
 	add_tx_pre PokemonCenterPCText                  ; 1F
 	add_tx_pre ViridianSchoolNotebook               ; 20
 	add_tx_pre ViridianSchoolBlackboard             ; 21
-	add_tx_pre JustAMomentText                      ; 22
+	dw 0                                           ; 22 (unused)
 	add_tx_pre OpenBillsPCText                      ; 23
 	add_tx_pre FoundHiddenItemText                  ; 24
 	add_tx_pre HiddenItemBagFullText                ; 25 XXX unused
@@ -55,7 +55,7 @@ TextPredefs::
 	add_tx_pre CinnabarGymQuiz                      ; 31
 	add_tx_pre GameCornerNoCoinsText                ; 32
 	add_tx_pre GameCornerCoinCaseText               ; 33
-	add_tx_pre LinkCableHelp                        ; 34
+	add_tx_pre SchoolTrainerTip                     ; 34
 	add_tx_pre TMNotebook                           ; 35
 	add_tx_pre FightingDojoText                     ; 36
 	add_tx_pre EnemiesOnEverySideText               ; 37

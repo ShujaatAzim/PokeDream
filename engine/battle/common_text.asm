@@ -22,9 +22,6 @@ PrintBeginningBattleText:
 	ld c, 20
 	call DelayFrames
 	ld hl, TrainerWantsToFightText
-	ld a, [wLinkState]
-	and a
-	jr nz, .wildBattle
 	ld a, [wTrainerDisplayName]
 	cp "@"
 	jr z, .wildBattle

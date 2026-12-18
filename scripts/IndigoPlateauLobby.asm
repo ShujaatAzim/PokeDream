@@ -1,5 +1,4 @@
 IndigoPlateauLobby_Script:
-	call Serial_TryEstablishingExternallyClockedConnection
 	call EnableAutoTextBoxDrawing
 	ld hl, wCurrentMapScriptFlags
 	bit BIT_CUR_MAP_LOADED_2, [hl]
@@ -34,7 +33,8 @@ IndigoPlateauLobbyCooltrainerFText:
 	text_end
 
 IndigoPlateauLobbyLinkReceptionistText:
-	script_cable_club_receptionist
+	text_far _TradingRoomClosedText
+	text_end
 
 IndigoPlateauLobbyClerkText::
 	script_mart ULTRA_BALL, GREAT_BALL, FULL_RESTORE, MAX_POTION, FULL_HEAL, REVIVE, MAX_REPEL

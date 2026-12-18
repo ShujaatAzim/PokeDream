@@ -132,7 +132,7 @@ InGameTrade_DoTrade:
 	push af
 	call LoadHpBarAndStatusTilePatterns
 	call InGameTrade_PrepareTradeData
-	predef InternalClockTradeAnim
+	predef NPCTradeAnimation
 	pop af
 	ld [wCurEnemyLevel], a
 	pop af
@@ -186,7 +186,7 @@ InGameTrade_PrepareTradeData:
 	ld hl, InGameTrade_TrainerString
 	ld de, wTradedEnemyMonOT
 	call InGameTrade_CopyData
-	ld de, wLinkEnemyTrainerName
+	ld de, wTradePartnerName
 	call InGameTrade_CopyData
 	ld hl, wPartyMon1OTID
 	ld bc, wPartyMon2 - wPartyMon1

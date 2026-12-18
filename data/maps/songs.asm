@@ -239,8 +239,8 @@ MapSongBanks::
 	db MUSIC_SILPH_CO, BANK(Music_SilphCo) ; SILPH_CO_ELEVATOR
 	db MUSIC_SILPH_CO, BANK(Music_SilphCo) ; UNUSED_MAP_ED
 	db MUSIC_SILPH_CO, BANK(Music_SilphCo) ; UNUSED_MAP_EE
-	db MUSIC_CELADON, BANK(Music_Celadon) ; TRADE_CENTER
-	db MUSIC_CELADON, BANK(Music_Celadon) ; COLOSSEUM
+	db MUSIC_POKECENTER, BANK(Music_Pokecenter) ; retired Trade Center
+	db MUSIC_POKECENTER, BANK(Music_Pokecenter) ; retired Colosseum
 	db MUSIC_SILPH_CO, BANK(Music_SilphCo) ; UNUSED_MAP_F1
 	db MUSIC_SILPH_CO, BANK(Music_SilphCo) ; UNUSED_MAP_F2
 	db MUSIC_SILPH_CO, BANK(Music_SilphCo) ; UNUSED_MAP_F3

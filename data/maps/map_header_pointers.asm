@@ -240,8 +240,8 @@ MapHeaderPointers::
 	dw SilphCoElevator_h
 	dw SilphCo2F_h ; UNUSED_MAP_ED
 	dw SilphCo2F_h ; UNUSED_MAP_EE
-	dw TradeCenter_h
-	dw Colosseum_h
+	dw ViridianPokecenter_h ; retired Cable Club map
+	dw ViridianPokecenter_h ; retired Cable Club map
 	dw SilphCo2F_h ; UNUSED_MAP_F1
 	dw SilphCo2F_h ; UNUSED_MAP_F2
 	dw SilphCo2F_h ; UNUSED_MAP_F3

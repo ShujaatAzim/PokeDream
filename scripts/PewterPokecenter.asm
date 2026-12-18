@@ -1,5 +1,4 @@
 PewterPokecenter_Script:
-	call Serial_TryEstablishingExternallyClockedConnection
 	jp EnableAutoTextBoxDrawing
 
 PewterPokecenter_TextPointers:
@@ -84,4 +83,5 @@ PewterPokecenterJigglypuffText:
 .FacingDirectionsEnd:
 
 PewterPokecenterLinkReceptionistText:
-	script_cable_club_receptionist
+	text_far _TradingRoomClosedText
+	text_end

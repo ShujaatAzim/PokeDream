@@ -28,26 +28,25 @@ PrepareForSpecialWarp::
 	ld [wLastMap], a
 	ret
 
+; Restore a save whose current map was one of the retired Cable Club rooms.
+RestoreRetiredCableClubSave:
+	ld a, [wCurMap]
+	cp RETIRED_TRADE_CENTER
+	jr z, .restore
+	cp RETIRED_COLOSSEUM
+	ret nz
+.restore
+	ld hl, RetiredCableClubWarp
+	ld de, wCurMap
+	ld bc, wLastMap - wCurMap
+	call CopyData
+	ld a, VIRIDIAN_CITY
+	ld [wLastMap], a
+	ld a, POKECENTER
+	ld [wCurMapTileset], a
+	ret
+
 LoadSpecialWarpData:
-	ld a, [wCableClubDestinationMap]
-	cp TRADE_CENTER
-	jr nz, .notTradeCenter
-	ld hl, TradeCenterPlayerWarp
-	ldh a, [hSerialConnectionStatus]
-	cp USING_INTERNAL_CLOCK
-	jr z, .copyWarpData
-	ld hl, TradeCenterFriendWarp
-	jr .copyWarpData
-.notTradeCenter
-	cp COLOSSEUM
-	jr nz, .notColosseum
-	ld hl, ColosseumPlayerWarp
-	ldh a, [hSerialConnectionStatus]
-	cp USING_INTERNAL_CLOCK
-	jr z, .copyWarpData
-	ld hl, ColosseumFriendWarp
-	jr .copyWarpData
-.notColosseum
 	ld a, [wStatusFlags6]
 	bit BIT_DEBUG_MODE, a
 	; warp to wLastMap (PALLET_TOWN) for StartNewGameDebug

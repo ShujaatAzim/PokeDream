@@ -1217,12 +1217,7 @@ MimicEffect:
 	and a
 	ld hl, wBattleMonMoves
 	ld a, [wPlayerBattleStatus1]
-	jr nz, .enemyTurn
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr nz, .letPlayerChooseMove
-	ld hl, wEnemyMonMoves
-	ld a, [wEnemyBattleStatus1]
+	jr z, .letPlayerChooseMove
 .enemyTurn
 	bit INVULNERABLE, a
 	jr nz, .mimicMissed
@@ -1323,14 +1318,10 @@ DisableEffect:
 	and a
 	ld hl, wBattleMonPP
 	jr nz, .enemyTurn
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
 	pop hl ; wEnemyMonMoves
-	jr z, .enemyHasFinitePP
 	ld a, [wIsInBattle]
 	dec a
 	jr z, .wildTarget
-.enemyHasFinitePP
 	push hl
 	ld hl, wEnemyMonPP
 .enemyTurn

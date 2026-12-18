@@ -1,5 +1,4 @@
 CeruleanPokecenter_Script:
-	call Serial_TryEstablishingExternallyClockedConnection
 	jp EnableAutoTextBoxDrawing
 
 CeruleanPokecenter_TextPointers:
@@ -10,7 +9,8 @@ CeruleanPokecenter_TextPointers:
 	dw_const CeruleanPokecenterLinkReceptionistText, TEXT_CERULEANPOKECENTER_LINK_RECEPTIONIST
 
 CeruleanPokecenterLinkReceptionistText:
-	script_cable_club_receptionist
+	text_far _TradingRoomClosedText
+	text_end
 
 CeruleanPokecenterNurseText:
 	script_pokecenter_nurse

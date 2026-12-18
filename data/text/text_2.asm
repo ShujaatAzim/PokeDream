@@ -21,7 +21,7 @@ _TradeWentToText::
 	text_ram wStringBuffer
 	text " went"
 	line "to @"
-	text_ram wLinkEnemyTrainerName
+	text_ram wTradePartnerName
 	text "."
 	done
 
@@ -33,7 +33,7 @@ _TradeForText::
 	done
 
 _TradeSendsText::
-	text_ram wLinkEnemyTrainerName
+	text_ram wTradePartnerName
 	text " sends"
 	line "@"
 	text_ram wNameBuffer
@@ -41,7 +41,7 @@ _TradeSendsText::
 	done
 
 _TradeWavesFarewellText::
-	text_ram wLinkEnemyTrainerName
+	text_ram wTradePartnerName
 	text " waves"
 	line "farewell as"
 	done
@@ -56,21 +56,6 @@ _TradeTakeCareText::
 	text "Take good care of"
 	line "@"
 	text_ram wNameBuffer
-	text "."
-	done
-
-_TradeWillTradeText::
-	text_ram wLinkEnemyTrainerName
-	text " will"
-	line "trade @"
-	text_ram wNameBuffer
-	text_start
-	done
-
-_TradeforText::
-	text "for <PLAYER>'s"
-	line "@"
-	text_ram wStringBuffer
 	text "."
 	done
 
@@ -465,10 +450,6 @@ _GameCornerSomeonesKeysText::
 	line "They'll be back."
 	done
 
-_JustAMomentText::
-	text "Just a moment."
-	done
-
 TMNotebookText::
 	text "It's a pamphlet"
 	line "on TMs."
@@ -602,39 +583,14 @@ _KabutopsFossilText::
 	cont "rare #MON."
 	done
 
-_LinkCableHelpText1::
+_SchoolTrainerTipText::
 	text "TRAINER TIPS"
 
-	para "Using a Game Link"
-	line "Cable"
-	prompt
-
-_LinkCableHelpText2::
-	text "Which heading do"
-	line "you want to read?"
+	para "Talk to people"
+	line "you meet. Some"
+	cont "may offer to"
+	cont "trade #MON!"
 	done
-
-_LinkCableInfoText1::
-	text "When you have"
-	line "linked your GAME"
-	cont "BOY with another"
-	cont "GAME BOY, talk to"
-	cont "the attendant on"
-	cont "the right in any"
-	cont "#MON CENTER."
-	prompt
-
-_LinkCableInfoText2::
-	text "COLOSSEUM lets"
-	line "you play against"
-	cont "a friend."
-	prompt
-
-_LinkCableInfoText3::
-	text "TRADE CENTER is"
-	line "used for trading"
-	cont "#MON."
-	prompt
 
 _ViridianSchoolBlackboardText1::
 	text "The blackboard"
@@ -835,13 +791,6 @@ _WildRanText::
 	line "ran!"
 	prompt
 
-_EnemyRanText::
-	text "Enemy @"
-	text_ram wEnemyMonNick
-	text_start
-	line "ran!"
-	prompt
-
 _HurtByPoisonText::
 	text "<USER>'s"
 	line "hurt by poison!"
@@ -901,13 +850,6 @@ _PlayerBlackedOutText2::
 	line "out!"
 	prompt
 
-_LinkBattleLostText::
-	text "<PLAYER> lost to"
-	line "@"
-	text_ram wTrainerName
-	text "!"
-	prompt
-
 _TrainerAboutToUseText::
 	text_ram wTrainerName
 	text " is"
@@ -945,11 +887,6 @@ _NoRunningText::
 
 _GotAwayText::
 	text "Got away safely!"
-	prompt
-
-_ItemsCantBeUsedHereText::
-	text "Items can't be"
-	line "used here."
 	prompt
 
 _AlreadyOutText::
@@ -1694,21 +1631,6 @@ _AccessedOaksPCText::
 	line "Rating System."
 	prompt
 
-_WhereWouldYouLikeText::
-	text "Where would you"
-	line "like to go?"
-	done
-
-_PleaseWaitText::
-	text "OK, please wait"
-	line "just a moment."
-	done
-
-_LinkCanceledText::
-	text "The link was"
-	line "canceled."
-	done
-
 _OakSpeechText1::
 	text "Hello there!"
 	line "Welcome to the"
@@ -1786,15 +1708,6 @@ _HisNameIsText::
 	line "remember now! His"
 	cont "name is <RIVAL>!"
 	prompt
-
-_WillBeTradedText::
-	text_ram wNameOfPlayerMonToBeTraded
-	text " and"
-	line "@"
-	text_ram wNameBuffer
-	text " will"
-	cont "be traded."
-	done
 
 _TextIDErrorText::
 	text_decimal hTextID, 1, 2

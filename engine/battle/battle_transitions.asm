@@ -1,16 +1,5 @@
 ; calls BattleTransition to show the battle transition animation and initializes some battle variables
 DoBattleTransitionAndInitBattleVariables:
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr nz, .next
-; link battle
-	xor a
-	ld [wMenuJoypadPollCount], a
-	callfar DisplayLinkBattleVersusTextBox
-	ld a, $1
-	ld [wUpdateSpritesEnabled], a
-	call ClearScreen
-.next
 	call DelayFrame
 	call BattleTransition
 	callfar LoadHudAndHpBarAndStatusTilePatterns
@@ -85,13 +74,9 @@ BattleTransition:
 	call Delay3
 	call LoadBattleTransitionTile
 	ld bc, 0
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr z, .linkBattle
 	call GetBattleTransitionID_WildOrTrainer
 	call GetBattleTransitionID_CompareLevels
 	call GetBattleTransitionID_IsDungeonMap
-.linkBattle
 	ld hl, BattleTransitions
 	add hl, bc
 	add hl, bc

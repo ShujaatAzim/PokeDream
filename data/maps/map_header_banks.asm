@@ -240,8 +240,8 @@ MapHeaderBanks::
 	db BANK(SilphCoElevator_h)
 	db $11 ; UNUSED_MAP_ED
 	db $11 ; UNUSED_MAP_EE
-	db BANK(TradeCenter_h)
-	db BANK(Colosseum_h)
+	db BANK(ViridianPokecenter_h) ; retired Cable Club map
+	db BANK(ViridianPokecenter_h) ; retired Cable Club map
 	db $11 ; UNUSED_MAP_F1
 	db $11 ; UNUSED_MAP_F2
 	db $11 ; UNUSED_MAP_F3

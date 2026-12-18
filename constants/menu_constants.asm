@@ -39,9 +39,8 @@ DEF PC_ITEM_CAPACITY  EQU 50
 	const SOUTH_EAST_MENU   ; 2
 	const WIDE_YES_NO_MENU  ; 3
 	const NORTH_EAST_MENU   ; 4
-	const TRADE_CANCEL_MENU ; 5
-	const HEAL_CANCEL_MENU  ; 6
-	const NO_YES_MENU       ; 7
+	const HEAL_CANCEL_MENU  ; 5
+	const NO_YES_MENU       ; 6
 DEF NUM_TWO_OPTION_MENUS EQU const_value
 
 ; wTwoOptionMenuID

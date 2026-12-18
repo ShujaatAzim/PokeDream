@@ -1,5 +1,4 @@
 RockTunnelPokecenter_Script:
-	call Serial_TryEstablishingExternallyClockedConnection
 	jp EnableAutoTextBoxDrawing
 
 RockTunnelPokecenter_TextPointers:
@@ -21,4 +20,5 @@ RockTunnelPokecenterFisherText:
 	text_end
 
 RockTunnelPokecenterLinkReceptionistText:
-	script_cable_club_receptionist
+	text_far _TradingRoomClosedText
+	text_end
