@@ -1370,7 +1370,7 @@ EnemySendOutFirstMon:
 	ld a, [hl]
 	ld [wEnemyMonSpecies2], a
 	ld [wCurPartySpecies], a
-	call LoadEnemyMonData
+	call LoadEnemyMonForSendOut
 	ld hl, wEnemyMonHP
 	ld a, [hli]
 	ld [wLastSwitchInEnemyMonHP], a
@@ -1391,7 +1391,7 @@ EnemySendOutFirstMon:
 	bit BIT_BATTLE_SHIFT, a
 	jr nz, .next4
 	ld hl, TrainerAboutToUseText
-	call PrintText
+	call PrintTrainerMonAnnouncement
 	hlcoord 0, 7
 	lb bc, 8, 1
 	ld a, TWO_OPTION_MENU
@@ -1434,7 +1434,7 @@ EnemySendOutFirstMon:
 	call RunPaletteCommand
 	call GBPalNormal
 	ld hl, TrainerSentOutText
-	call PrintText
+	call PrintTrainerMonAnnouncement
 	ld a, [wEnemyMonSpecies2]
 	ld [wCurPartySpecies], a
 	ld [wCurSpecies], a
@@ -1456,6 +1456,23 @@ EnemySendOutFirstMon:
 	ld [wPartyFoughtCurrentEnemyFlags], a
 	call SaveScreenTilesToBuffer1
 	jp SwitchPlayerMon
+
+PrintTrainerMonAnnouncement:
+	ld a, [wLinkState]
+	and a
+	jr z, .species
+	push hl
+	ld hl, wEnemyMonNick
+	ld de, wNameBuffer
+	ld bc, NAME_LENGTH
+	call CopyData
+	pop hl
+	jp PrintText
+.species
+	ld a, [wEnemyMonSpecies2]
+	ld [wNamedObjectIndex], a
+	call GetMonName
+	jp PrintText
 
 TrainerAboutToUseText:
 	text_far _TrainerAboutToUseText
@@ -6297,12 +6314,7 @@ LoadEnemyMonData:
 	inc de
 	dec b
 	jr nz, .copyBaseStatsLoop
-	ld hl, wMonHCatchRate
-	ld a, [hli]
-	ld [de], a
-	inc de
-	ld a, [hl]     ; base exp
-	ld [de], a
+	call LoadEnemyMonRewards
 	ld a, [wEnemyMonSpecies2]
 	ld [wNamedObjectIndex], a
 	call GetMonName
@@ -6310,15 +6322,7 @@ LoadEnemyMonData:
 	ld de, wEnemyMonNick
 	ld bc, NAME_LENGTH
 	call CopyData
-	ld a, [wEnemyMonSpecies2]
-	ld [wPokedexNum], a
-	predef IndexToPokedex
-	ld a, [wPokedexNum]
-	dec a
-	ld c, a
-	ld b, FLAG_SET
-	ld hl, wPokedexSeen
-	predef FlagActionPredef ; mark this mon as seen in the pokedex
+	call MarkEnemyMonSeen
 	ld hl, wEnemyMonLevel
 	ld de, wEnemyMonUnmodifiedLevel
 	ld bc, 1 + NUM_STATS * 2
@@ -6335,40 +6339,38 @@ LoadEnemyMonData:
 	ret nz
 	jp ApplyEnemyTrainerStatusStats
 
-; calls BattleTransition to show the battle transition animation and initializes some battle variables
-DoBattleTransitionAndInitBattleVariables:
+LoadEnemyMonForSendOut:
 	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr nz, .next
-; link battle
-	xor a
-	ld [wMenuJoypadPollCount], a
-	callfar DisplayLinkBattleVersusTextBox
-	ld a, $1
-	ld [wUpdateSpritesEnabled], a
-	call ClearScreen
-.next
-	call DelayFrame
-	predef BattleTransition
-	callfar LoadHudAndHpBarAndStatusTilePatterns
-	ld a, $1
-	ldh [hAutoBGTransferEnabled], a
-	ld a, $ff
-	ld [wUpdateSpritesEnabled], a
-	call ClearSprites
-	call ClearScreen
-	xor a
-	ldh [hAutoBGTransferEnabled], a
-	ldh [hWY], a
-	ldh [rWY], a
-	ldh [hTileAnimations], a
-	ld hl, wPlayerStatsToDouble
-	ld [hli], a
-	ld [hli], a
-	ld [hli], a
-	ld [hli], a
-	ld [hl], a
-	ld [wPlayerDisabledMove], a
+	and a
+	jp nz, LoadEnemyMonData
+	ld a, [wExtendedTrainerParty]
+	and a
+	jp z, LoadEnemyMonData
+	ldh a, [hWhoseTurn]
+	push af
+	call LoadEnemyMonFromParty
+	pop af
+	ldh [hWhoseTurn], a
+	call LoadEnemyMonRewards
+	jr MarkEnemyMonSeen
+
+LoadEnemyMonRewards:
+	ld a, [wMonHCatchRate]
+	ld [wEnemyMonActualCatchRate], a
+	ld a, [wMonHBaseEXP]
+	ld [wEnemyMonBaseExp], a
+	ret
+
+MarkEnemyMonSeen:
+	ld a, [wEnemyMonSpecies2]
+	ld [wPokedexNum], a
+	predef IndexToPokedex
+	ld a, [wPokedexNum]
+	dec a
+	ld c, a
+	ld b, FLAG_SET
+	ld hl, wPokedexSeen
+	predef FlagActionPredef
 	ret
 
 ; swaps the level values of the BattleMon and EnemyMon structs
@@ -6884,7 +6886,7 @@ InitBattleCommon:
 	ld [wTrainerClass], a
 	call GetTrainerInformation
 	callfar ReadTrainer
-	call DoBattleTransitionAndInitBattleVariables
+	callfar DoBattleTransitionAndInitBattleVariables
 	call _LoadTrainerPic
 	xor a
 	ld [wEnemyMonSpecies2], a
@@ -6901,7 +6903,7 @@ InitWildBattle:
 	ld a, $1
 	ld [wIsInBattle], a
 	call LoadEnemyMonData
-	call DoBattleTransitionAndInitBattleVariables
+	callfar DoBattleTransitionAndInitBattleVariables
 	ld a, [wCurOpponent]
 	cp RESTLESS_SOUL
 	jr z, .isGhost

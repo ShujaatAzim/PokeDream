@@ -5,6 +5,11 @@ ReadTrainer:
 	and a
 	ret nz
 
+	ld [wExtendedTrainerParty], a
+	ld [wTrainerNameWraps], a
+	ld a, "@"
+	ld [wTrainerDisplayName], a
+
 ; set [wEnemyPartyCount] to 0, [wEnemyPartySpecies] to FF
 ; XXX first is total enemy pokemon?
 ; XXX second is species of first pokemon?
@@ -34,6 +39,15 @@ ReadTrainer:
 .outer
 	dec b
 	jr z, .IterateTrainer
+	ld a, [hl]
+	cp EXTENDED_TRAINER_PARTY
+	jr nz, .inner
+	inc hl
+	ld a, [hli]
+	ld e, a
+	ld d, 0
+	add hl, de
+	jr .outer
 .inner
 	ld a, [hli]
 	and a
@@ -47,6 +61,8 @@ ReadTrainer:
 ; else the first byte is the level of every pokemon on the team
 .IterateTrainer
 	ld a, [hli]
+	cp EXTENDED_TRAINER_PARTY
+	jp z, ReadExtendedTrainerParty
 	cp $FF ; is the trainer special?
 	jr z, .SpecialTrainer ; if so, check for special moves
 	ld [wCurEnemyLevel], a
@@ -196,4 +212,198 @@ ReadTrainer:
 	inc de
 	dec b
 	jr nz, .LastLoop ; repeat wCurEnemyLevel times
+	ret
+
+ReadExtendedTrainerParty:
+	inc hl
+	ld a, 1
+	ld [wExtendedTrainerParty], a
+	call ReadExtendedTrainerName
+.nextMon
+	ld a, [hli]
+	and a
+	jp z, ReadTrainer.FinishUp
+	ld [wCurEnemyLevel], a
+	ld a, [hli]
+	ld [wCurPartySpecies], a
+	ld a, ENEMY_PARTY_DATA
+	ld [wMonDataLocation], a
+	call AddPartyMon
+	ld a, [hli]
+	push af
+	bit TRAINER_MON_MOVES_F, a
+	call nz, ReadExtendedTrainerMoves
+	pop af
+	push af
+	call ReadExtendedTrainerNickname
+	pop af
+	push af
+	bit TRAINER_MON_DVS_F, a
+	call nz, ReadExtendedTrainerDVs
+	pop af
+	push af
+	bit TRAINER_MON_STAT_EXP_F, a
+	call nz, ReadExtendedTrainerStatExp
+	pop af
+	and (1 << TRAINER_MON_DVS_F) | (1 << TRAINER_MON_STAT_EXP_F)
+	call nz, RecalculateExtendedTrainerStats
+	jr .nextMon
+
+ReadExtendedTrainerName:
+	ld a, [hl]
+	cp "@"
+	jr nz, .named
+	inc hl
+	ret
+.named
+	ld de, wNameBuffer
+	call CopyTrainerPartyString
+	push hl
+	ld hl, wTrainerName
+	ld de, wTrainerDisplayName
+	ld c, TRAINER_DISPLAY_NAME_LENGTH - 1
+.copyClass
+	ld a, [hli]
+	cp "@"
+	jr z, .addSpace
+	ld [de], a
+	inc de
+	dec c
+	jr .copyClass
+.addSpace
+	push de
+	ld a, " "
+	ld [de], a
+	inc de
+	dec c
+	ld hl, wNameBuffer
+.copyName
+	ld a, [hli]
+	cp "@"
+	jr z, .terminate
+	ld b, a
+	ld a, c
+	and a
+	jr z, .wrapName
+	dec c
+	ld a, b
+	ld [de], a
+	inc de
+	jr .copyName
+.wrapName
+	pop de
+	ld a, 1
+	ld [wTrainerNameWraps], a
+	ld a, "@"
+	jr .writeTerminator
+.terminate
+	pop bc
+.writeTerminator
+	ld [de], a
+	ld hl, wNameBuffer
+	ld de, wTrainerName
+	call CopyTrainerPartyString
+	pop hl
+	ret
+
+ReadExtendedTrainerMoves:
+	ld bc, wEnemyMon1Moves - wEnemyMon1
+	call GetLastTrainerMonField
+	ld bc, NUM_MOVES
+	call CopyData
+	push hl
+	ld bc, wEnemyMon1PP - wEnemyMon1 - 1
+	call GetLastTrainerMonField
+	push de
+	ld bc, wEnemyMon1Moves - wEnemyMon1
+	call GetLastTrainerMonField
+	ld h, d
+	ld l, e
+	pop de
+	predef LoadMovePPs
+	pop hl
+	ret
+
+ReadExtendedTrainerNickname:
+	push af
+	push hl
+	ld a, [wEnemyPartyCount]
+	dec a
+	ld hl, wEnemyMonNicks
+	call SkipFixedLengthTextEntries
+	ld d, h
+	ld e, l
+	pop hl
+	pop af
+	bit TRAINER_MON_NICKNAME_F, a
+	jr nz, CopyTrainerPartyString
+	push hl
+	push de
+	ld a, [wCurPartySpecies]
+	ld [wNamedObjectIndex], a
+	call GetMonName
+	pop de
+	ld hl, wNameBuffer
+	ld bc, NAME_LENGTH
+	call CopyData
+	pop hl
+	ret
+
+CopyTrainerPartyString:
+	ld a, [hli]
+	ld [de], a
+	inc de
+	cp "@"
+	jr nz, CopyTrainerPartyString
+	ret
+
+ReadExtendedTrainerDVs:
+	ld bc, wEnemyMon1DVs - wEnemyMon1
+	call GetLastTrainerMonField
+	ld bc, 2
+	jp CopyData
+
+ReadExtendedTrainerStatExp:
+	ld bc, wEnemyMon1HPExp - wEnemyMon1
+	call GetLastTrainerMonField
+	ld bc, NUM_STATS * 2
+	jp CopyData
+
+RecalculateExtendedTrainerStats:
+	push hl
+	ld a, [wCurPartySpecies]
+	ld [wCurSpecies], a
+	call GetMonHeader
+	ld bc, wEnemyMon1MaxHP - wEnemyMon1
+	call GetLastTrainerMonField
+	push de
+	ld bc, wEnemyMon1HPExp - wEnemyMon1 - 1
+	call GetLastTrainerMonField
+	ld h, d
+	ld l, e
+	pop de
+	push de
+	ld b, 1
+	call CalcStats
+	ld bc, wEnemyMon1HP - wEnemyMon1
+	call GetLastTrainerMonField
+	pop hl
+	ld bc, 2
+	call CopyData
+	pop hl
+	ret
+
+GetLastTrainerMonField:
+	push hl
+	push bc
+	ld a, [wEnemyPartyCount]
+	dec a
+	ld hl, wEnemyMons
+	ld bc, wEnemyMon2 - wEnemyMon1
+	call AddNTimes
+	pop bc
+	add hl, bc
+	ld d, h
+	ld e, l
+	pop hl
 	ret

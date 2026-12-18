@@ -913,7 +913,7 @@ _TrainerAboutToUseText::
 	text " is"
 	line "about to use"
 	cont "@"
-	text_ram wEnemyMonNick
+	text_ram wNameBuffer
 	text "!"
 
 	para "Will <PLAYER>"
@@ -924,7 +924,7 @@ _TrainerSentOutText::
 	text_ram wTrainerName
 	text " sent"
 	line "out @"
-	text_ram wEnemyMonNick
+	text_ram wNameBuffer
 	text "!"
 	done
 
@@ -1258,6 +1258,21 @@ _TrainerWantsToFightText::
 	text_ram wTrainerName
 	text " wants"
 	line "to battle!"
+	prompt
+
+_NamedTrainerWantsToFightText::
+	text_ram wTrainerDisplayName
+	text_start
+	line "wants to battle!"
+	prompt
+
+_WrappedTrainerWantsToFightText::
+	text_ram wTrainerDisplayName
+	text_start
+	line "@"
+	text_ram wTrainerName
+	text_start
+	cont "wants to battle!"
 	prompt
 
 _UnveiledGhostText::

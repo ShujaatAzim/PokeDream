@@ -62,3 +62,13 @@ ENDM
 	trainer_const AGATHA         ; $2E
 	trainer_const LANCE          ; $2F
 DEF NUM_TRAINERS EQU const_value - 1
+
+DEF EXTENDED_TRAINER_PARTY EQU $fe
+
+	const_def
+	const TRAINER_MON_MOVES_F
+	const TRAINER_MON_NICKNAME_F
+	const TRAINER_MON_DVS_F
+	const TRAINER_MON_STAT_EXP_F
+
+DEF TRAINER_DISPLAY_NAME_LENGTH EQU 19
