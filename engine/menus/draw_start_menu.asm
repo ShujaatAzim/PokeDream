@@ -40,14 +40,7 @@ DrawStartMenu::
 	call PrintStartMenuItem
 	ld de, wPlayerName ; player's name
 	call PrintStartMenuItem
-	ld a, [wStatusFlags4]
-	bit BIT_LINK_CONNECTED, a
-; case for not using link feature
 	ld de, StartMenuSaveText
-	jr z, .printSaveOrResetText
-; case for using link feature
-	ld de, StartMenuResetText
-.printSaveOrResetText
 	call PrintStartMenuItem
 	ld de, StartMenuOptionText
 	call PrintStartMenuItem
@@ -73,9 +66,6 @@ StartMenuItemText:
 
 StartMenuSaveText:
 	db "SAVE@"
-
-StartMenuResetText:
-	db "RESET@"
 
 StartMenuExitText:
 	db "EXIT@"

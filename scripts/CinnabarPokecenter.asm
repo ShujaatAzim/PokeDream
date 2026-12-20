@@ -1,5 +1,4 @@
 CinnabarPokecenter_Script:
-	call Serial_TryEstablishingExternallyClockedConnection
 	jp EnableAutoTextBoxDrawing
 
 CinnabarPokecenter_TextPointers:
@@ -21,4 +20,5 @@ CinnabarPokecenterGentlemanText:
 	text_end
 
 CinnabarPokecenterLinkReceptionistText:
-	script_cable_club_receptionist
+	text_far _TradingRoomClosedText
+	text_end

@@ -1,5 +1,4 @@
 SaffronPokecenter_Script:
-	call Serial_TryEstablishingExternallyClockedConnection
 	jp EnableAutoTextBoxDrawing
 
 SaffronPokecenter_TextPointers:
@@ -21,4 +20,5 @@ SaffronPokecenterGentlemanText:
 	text_end
 
 SaffronPokecenterLinkReceptionistText:
-	script_cable_club_receptionist
+	text_far _TradingRoomClosedText
+	text_end

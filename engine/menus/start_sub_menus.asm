@@ -300,13 +300,6 @@ ItemMenuLoop:
 	call RunDefaultPaletteCommand
 
 StartMenu_Item::
-	ld a, [wLinkState]
-	dec a ; is the player in the Colosseum or Trade Centre?
-	jr nz, .notInCableClubRoom
-	ld hl, CannotUseItemsHereText
-	call PrintText
-	jr .exitMenu
-.notInCableClubRoom
 	ld bc, wNumBagItems
 	ld hl, wListPointer
 	ld a, c
@@ -437,10 +430,6 @@ StartMenu_Item::
 	call TossItem
 .tossZeroItems
 	jp ItemMenuLoop
-
-CannotUseItemsHereText:
-	text_far _CannotUseItemsHereText
-	text_end
 
 CannotGetOffHereText:
 	text_far _CannotGetOffHereText
@@ -638,10 +627,7 @@ TrainerInfo_DrawVerticalLine:
 	jr nz, .loop
 	ret
 
-StartMenu_SaveReset::
-	ld a, [wStatusFlags4]
-	bit BIT_LINK_CONNECTED, a
-	jp nz, Init
+StartMenu_Save::
 	predef SaveSAV ; save the game
 	call LoadScreenTilesFromBuffer2 ; restore saved screen
 	jp HoldTextDisplayOpen

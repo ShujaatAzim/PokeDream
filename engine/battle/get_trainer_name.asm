@@ -1,8 +1,4 @@
 GetTrainerName_::
-	ld hl, wLinkEnemyTrainerName
-	ld a, [wLinkState]
-	and a
-	jr nz, .foundName
 	ld hl, wRivalName
 	ld a, [wTrainerClass]
 	cp RIVAL1

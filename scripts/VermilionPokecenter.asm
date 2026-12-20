@@ -1,5 +1,4 @@
 VermilionPokecenter_Script:
-	call Serial_TryEstablishingExternallyClockedConnection
 	jp EnableAutoTextBoxDrawing
 
 VermilionPokecenter_TextPointers:
@@ -21,4 +20,5 @@ VermilionPokecenterSailorText:
 	text_end
 
 VermilionPokecenterLinkReceptionistText:
-	script_cable_club_receptionist
+	text_far _TradingRoomClosedText
+	text_end

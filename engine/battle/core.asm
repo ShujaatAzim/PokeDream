@@ -136,19 +136,6 @@ StartBattle:
 	ld [wActionResultOrTookBattleTurn], a
 	inc a
 	ld [wFirstMonsNotOutYet], a
-	ld hl, wEnemyMon1HP
-	ld bc, wEnemyMon2 - wEnemyMon1 - 1
-	ld d, $3
-.findFirstAliveEnemyMonLoop
-	inc d
-	ld a, [hli]
-	or [hl]
-	jr nz, .foundFirstAliveEnemyMon
-	add hl, bc
-	jr .findFirstAliveEnemyMonLoop
-.foundFirstAliveEnemyMon
-	ld a, d
-	ld [wSerialExchangeNybbleReceiveData], a
 	ld a, [wIsInBattle]
 	dec a ; is it a trainer battle?
 	call nz, EnemySendOutFirstMon ; if it is a trainer battle, send out enemy mon
@@ -250,18 +237,10 @@ StartBattle:
 	call SendOutMon
 	jr MainInBattleLoop
 
-; wild mon or link battle enemy ran from battle
+; wild Pokémon ran from battle
 EnemyRan:
 	call LoadScreenTilesFromBuffer1
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
 	ld hl, WildRanText
-	jr nz, .printText
-; link battle
-	xor a
-	ld [wBattleResult], a
-	ld hl, EnemyRanText
-.printText
 	call PrintText
 	ld a, SFX_RUN
 	call PlaySoundWaitForCurrent
@@ -271,10 +250,6 @@ EnemyRan:
 
 WildRanText:
 	text_far _WildRanText
-	text_end
-
-EnemyRanText:
-	text_far _EnemyRanText
 	text_end
 
 MainInBattleLoop:
@@ -338,42 +313,9 @@ MainInBattleLoop:
 .selectEnemyMove
 	callfar AIPrepareTrainerTurn
 	call SelectEnemyMove
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr nz, .noLinkBattle
-; link battle
-	ld a, [wSerialExchangeNybbleReceiveData]
-	cp LINKBATTLE_RUN
-	jp z, EnemyRan
-	cp LINKBATTLE_STRUGGLE
-	jr z, .noLinkBattle
-	cp LINKBATTLE_NO_ACTION
-	jr z, .noLinkBattle
-	sub 4
-	jr c, .noLinkBattle
-; the link battle enemy has switched mons
-	ld a, [wPlayerBattleStatus1]
-	bit USING_TRAPPING_MOVE, a ; check if using multi-turn move like Wrap
-	jr z, .specialMoveNotUsed
-	ld a, [wPlayerMoveListIndex]
-	ld hl, wBattleMonMoves
-	ld c, a
-	ld b, 0
-	add hl, bc
-	ld a, [hl]
-	cp METRONOME ; a MIRROR MOVE check is missing, might lead to a desync in link battles
-	             ; when combined with multi-turn moves
-	jr nz, .specialMoveNotUsed
-	ld [wPlayerSelectedMove], a
-.specialMoveNotUsed
-	callfar SwitchEnemyMon
-.noLinkBattle
 	ld a, [wIsInBattle]
 	cp 2
 	jr nz, .orderMoves
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr z, .orderMoves
 	callfar AIChooseTrainerAction
 	jr c, .enemyMovesFirst
 .orderMoves
@@ -407,19 +349,11 @@ MainInBattleLoop:
 	jr z, .speedEqual
 	jr nc, .playerMovesFirst ; if player is faster
 	jr .enemyMovesFirst ; if enemy is faster
-.speedEqual ; 50/50 chance for both players
-	ldh a, [hSerialConnectionStatus]
-	cp USING_INTERNAL_CLOCK
-	jr z, .invertOutcome
+.speedEqual ; 50/50 chance to move first
 	call BattleRandom
 	cp 50 percent + 1
 	jr c, .playerMovesFirst
 	jr .enemyMovesFirst
-.invertOutcome
-	call BattleRandom
-	cp 50 percent + 1
-	jr c, .enemyMovesFirst
-	jr .playerMovesFirst
 .enemyMovesFirst
 	ld a, $1
 	ldh [hWhoseTurn], a
@@ -731,7 +665,6 @@ HandleEnemyMonFainted:
 	ld a, $1
 	ld [wActionResultOrTookBattleTurn], a
 	call ReplaceFaintedEnemyMon
-	jp z, EnemyRan
 	xor a
 	ld [wActionResultOrTookBattleTurn], a
 	jp MainInBattleLoop
@@ -895,30 +828,16 @@ AnyEnemyPokemonAliveCheck:
 	and a
 	ret
 
-; stores whether enemy ran in Z flag
 ReplaceFaintedEnemyMon:
 	ld hl, wEnemyHPBarColor
 	ld e, $30
 	call GetBattleHealthBarColor
 	callfar DrawEnemyPokeballs
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr nz, .notLinkBattle
-; link battle
-	call LinkBattleExchangeData
-	ld a, [wSerialExchangeNybbleReceiveData]
-	cp LINKBATTLE_RUN
-	ret z
-	call LoadScreenTilesFromBuffer1
-	jr .sendOut
-.notLinkBattle
 	callfar AIChooseForcedReplacement
-.sendOut
 	call EnemySendOut
 	xor a
 	ld [wEnemyMoveNum], a
 	ld [wActionResultOrTookBattleTurn], a
-	inc a ; reset Z flag
 	ret
 
 TrainerBattleVictory:
@@ -936,15 +855,10 @@ TrainerBattleVictory:
 	ld hl, wStatusFlags7
 	set BIT_NO_MAP_MUSIC, [hl]
 .notrival
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
 	ld a, b
-	call nz, PlayBattleVictoryMusic
+	call PlayBattleVictoryMusic
 	ld hl, TrainerDefeatedText
 	call PrintText
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	ret z
 	call ScrollTrainerPicAfterBattle
 	ld c, 40
 	call DelayFrames
@@ -1003,7 +917,6 @@ HandlePlayerMonFainted:
 	ld a, $1
 	ld [wActionResultOrTookBattleTurn], a
 	call ReplaceFaintedEnemyMon
-	jp z, EnemyRan ; if enemy ran from battle rather than sending out another mon, jump
 	xor a
 	ld [wActionResultOrTookBattleTurn], a
 	jp MainInBattleLoop
@@ -1104,13 +1017,6 @@ ChooseNextMon:
 .monChosen
 	call HasMonFainted
 	jr z, .goBackToPartyMenu ; if mon fainted, you have to choose another
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr nz, .notLinkBattle
-	inc a ; 1
-	ld [wActionResultOrTookBattleTurn], a
-	call LinkBattleExchangeData
-.notLinkBattle
 	xor a
 	ld [wActionResultOrTookBattleTurn], a
 	call ClearSprites
@@ -1139,9 +1045,6 @@ ChooseNextMon:
 ; called when player is out of usable mons.
 ; prints appropriate lose message, sets carry flag if player blacked out (special case for initial rival fight)
 HandlePlayerBlackOut:
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr z, .notRival1Battle
 	ld a, [wCurOpponent]
 	cp OPP_RIVAL1
 	jr nz, .notRival1Battle
@@ -1160,11 +1063,6 @@ HandlePlayerBlackOut:
 	ld b, SET_PAL_BATTLE_BLACK
 	call RunPaletteCommand
 	ld hl, PlayerBlackedOutText2
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr nz, .noLinkBattle
-	ld hl, LinkBattleLostText
-.noLinkBattle
 	call PrintText
 	ld a, [wStatusFlags6]
 	res BIT_ALWAYS_ON_BIKE, a
@@ -1179,10 +1077,6 @@ Rival1WinText:
 
 PlayerBlackedOutText2:
 	text_far _PlayerBlackedOutText2
-	text_end
-
-LinkBattleLostText:
-	text_far _LinkBattleLostText
 	text_end
 
 ; slides pic of fainted mon downwards until it disappears
@@ -1318,14 +1212,6 @@ EnemySendOutFirstMon:
 	call SlideTrainerPicOffScreen
 	call PrintEmptyString
 	call SaveScreenTilesToBuffer1
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr nz, .next
-	ld a, [wSerialExchangeNybbleReceiveData]
-	sub 4
-	ld [wWhichPokemon], a
-	jr .next3
-.next
 	ld hl, wAINextEnemySlot
 	ld a, [hl]
 	ld [hl], 0
@@ -1383,9 +1269,6 @@ EnemySendOutFirstMon:
 	jr z, .next4
 	ld a, [wPartyCount]
 	dec a
-	jr z, .next4
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
 	jr z, .next4
 	ld a, [wOptions]
 	bit BIT_BATTLE_SHIFT, a
@@ -1458,17 +1341,6 @@ EnemySendOutFirstMon:
 	jp SwitchPlayerMon
 
 PrintTrainerMonAnnouncement:
-	ld a, [wLinkState]
-	and a
-	jr z, .species
-	push hl
-	ld hl, wEnemyMonNick
-	ld de, wNameBuffer
-	ld bc, NAME_LENGTH
-	call CopyData
-	pop hl
-	jp PrintText
-.species
 	ld a, [wEnemyMonSpecies2]
 	ld [wNamedObjectIndex], a
 	call GetMonName
@@ -1531,9 +1403,6 @@ TryRunningFromBattle:
 	ld a, [wBattleType]
 	cp BATTLE_TYPE_SAFARI
 	jp z, .canEscape ; jump if it's a safari battle
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jp z, .canEscape
 	ld a, [wIsInBattle]
 	dec a
 	jr nz, .trainerBattle ; jump if it's a trainer battle
@@ -1619,24 +1488,7 @@ ENDC
 	and a ; reset carry
 	ret
 .canEscape
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
 	ld a, $2
-	jr nz, .playSound
-; link battle
-	call SaveScreenTilesToBuffer1
-	xor a
-	ld [wActionResultOrTookBattleTurn], a
-	ld a, LINKBATTLE_RUN
-	ld [wPlayerMoveListIndex], a
-	call LinkBattleExchangeData
-	call LoadScreenTilesFromBuffer1
-	ld a, [wSerialExchangeNybbleReceiveData]
-	cp LINKBATTLE_RUN
-	ld a, $2
-	jr z, .playSound
-	dec a
-.playSound
 	ld [wBattleResult], a
 	ld a, SFX_RUN
 	call PlaySoundWaitForCurrent
@@ -2058,14 +1910,14 @@ DisplayBattleMenu::
 	dec a
 	jp nz, .handleBattleMenuInput
 ; the following happens for the old man tutorial
-	; Temporarily save the player name in wLinkEnemyTrainerName.
-	; Since wLinkEnemyTrainerName == wGrassRate, this affects wild encounters.
+	; Temporarily save the player name in wOldManPlayerNameBackup.
+	; Since wOldManPlayerNameBackup == wGrassRate, this affects wild encounters.
 	; The wGrassRate byte and following wGrassMons buffer are supposed
 	; to get overwritten when entering a map with wild Pokémon,
 	; but an oversight prevents this in Cinnabar and Route 21,
 	; so the infamous MissingNo. glitch can show up.
 	ld hl, wPlayerName
-	ld de, wLinkEnemyTrainerName
+	ld de, wOldManPlayerNameBackup
 	ld bc, NAME_LENGTH
 	call CopyData
 	ld hl, .oldManName
@@ -2207,16 +2059,6 @@ DisplayBattleMenu::
 	jp nz, PartyMenuOrRockOrRun
 
 ; either the bag (normal battle) or bait (safari battle) was selected
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr nz, .notLinkBattle
-
-; can't use items in link battles
-	ld hl, ItemsCantBeUsedHereText
-	call PrintText
-	jp DisplayBattleMenu
-
-.notLinkBattle
 	call SaveScreenTilesToBuffer2
 	ld a, [wBattleType]
 	cp BATTLE_TYPE_SAFARI
@@ -2330,10 +2172,6 @@ UseBagItem:
 	ld [wBattleResult], a
 	scf ; set carry
 	ret
-
-ItemsCantBeUsedHereText:
-	text_far _ItemsCantBeUsedHereText
-	text_end
 
 PartyMenuOrRockOrRun:
 	dec a ; was Run selected?
@@ -2593,9 +2431,6 @@ MoveSelectionMenu:
 	jr z, .matchedkeyspicked
 	dec a
 	ld b, D_UP | D_DOWN | A_BUTTON | B_BUTTON
-	jr z, .matchedkeyspicked
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
 	jr z, .matchedkeyspicked
 	; Disable left, right, and START buttons in regular battles.
 	ld a, [wStatusFlags7]
@@ -2950,28 +2785,6 @@ TypeText:
 	db "TYPE@"
 
 SelectEnemyMove:
-	ld a, [wLinkState]
-	sub LINK_STATE_BATTLING
-	jr nz, .noLinkBattle
-; link battle
-	call SaveScreenTilesToBuffer1
-	call LinkBattleExchangeData
-	call LoadScreenTilesFromBuffer1
-	ld a, [wSerialExchangeNybbleReceiveData]
-	cp LINKBATTLE_STRUGGLE
-	jp z, .linkedOpponentUsedStruggle
-	cp LINKBATTLE_NO_ACTION
-	jr z, .unableToSelectMove
-	cp 4
-	ret nc
-	ld [wEnemyMoveListIndex], a
-	ld c, a
-	ld hl, wEnemyMonMoves
-	ld b, 0
-	add hl, bc
-	ld a, [hl]
-	jr .done
-.noLinkBattle
 	ld a, [wEnemyBattleStatus2]
 	and (1 << NEEDS_TO_RECHARGE) | (1 << USING_RAGE) ; need to recharge or using rage
 	ret nz
@@ -3036,74 +2849,6 @@ SelectEnemyMove:
 	jr z, .chooseRandomMove ; move non-existant, try again
 .done
 	ld [wEnemySelectedMove], a
-	ret
-.linkedOpponentUsedStruggle
-	ld a, STRUGGLE
-	jr .done
-
-; this appears to exchange data with the other gameboy during link battles
-LinkBattleExchangeData:
-	ld a, $ff
-	ld [wSerialExchangeNybbleReceiveData], a
-	ld a, [wPlayerMoveListIndex]
-	cp LINKBATTLE_RUN ; is the player running from battle?
-	jr z, .doExchange
-	ld a, [wActionResultOrTookBattleTurn]
-	and a ; is the player switching in another mon?
-	jr nz, .switching
-; the player used a move
-	ld a, [wPlayerSelectedMove]
-	cp STRUGGLE
-	ld b, LINKBATTLE_STRUGGLE
-	jr z, .next
-	dec b ; LINKBATTLE_NO_ACTION
-	inc a ; does move equal -1 (i.e. no action)?
-	jr z, .next
-	ld a, [wPlayerMoveListIndex]
-	jr .doExchange
-.switching
-	ld a, [wWhichPokemon]
-	add 4
-	ld b, a
-.next
-	ld a, b
-.doExchange
-	ld [wSerialExchangeNybbleSendData], a
-	vc_hook Wireless_start_exchange
-	callfar PrintWaitingText
-.syncLoop1
-	call Serial_ExchangeNybble
-	call DelayFrame
-	ld a, [wSerialExchangeNybbleReceiveData]
-	inc a
-	jr z, .syncLoop1
-	vc_hook Wireless_end_exchange
-	vc_patch Wireless_net_delay_1
-IF DEF(_RED_VC) || DEF(_BLUE_VC)
-	ld b, 26
-ELSE
-	ld b, 10
-ENDC
-	vc_patch_end
-.syncLoop2
-	call DelayFrame
-	call Serial_ExchangeNybble
-	dec b
-	jr nz, .syncLoop2
-	vc_hook Wireless_start_send_zero_bytes
-	vc_patch Wireless_net_delay_2
-IF DEF(_RED_VC) || DEF(_BLUE_VC)
-	ld b, 26
-ELSE
-	ld b, 10
-ENDC
-	vc_patch_end
-.syncLoop3
-	call DelayFrame
-	call Serial_SendZeroByte
-	dec b
-	jr nz, .syncLoop3
-	vc_hook Wireless_end_send_zero_bytes
 	ret
 
 ExecutePlayerMove:
@@ -3997,17 +3742,10 @@ OHKOText:
 CheckForDisobedience:
 	xor a
 	ld [wMonIsDisobedient], a
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr nz, .checkIfMonIsTraded
-	ld a, $1
-	and a
-	ret
 ; compare the mon's original trainer ID with the player's ID to see if it was traded.
 ; However, this is now changed so that it always falls through to .monIsTraded.
 ; This way, all pokemon that are overleveled, even owned ones, can disobey.
 ; I am leaving the check in place anyway, just in case it's used elsewhere.
-.checkIfMonIsTraded
 	ld hl, wPartyMon1OTID
 	ld bc, wPartyMon2 - wPartyMon1
 	ld a, [wPlayerMonNumber]
@@ -4484,25 +4222,6 @@ INCLUDE "data/battle/physical_special_split.asm"
 GetEnemyMonStat:
 	push de
 	push bc
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr nz, .notLinkBattle
-	ld hl, wEnemyMon1Stats
-	dec c
-	sla c
-	ld b, $0
-	add hl, bc
-	ld a, [wEnemyMonPartyPos]
-	ld bc, wEnemyMon2 - wEnemyMon1
-	call AddNTimes
-	ld a, [hli]
-	ldh [hMultiplicand + 1], a
-	ld a, [hl]
-	ldh [hMultiplicand + 2], a
-	pop bc
-	pop de
-	ret
-.notLinkBattle
 	ld a, [wEnemyMonLevel]
 	ld [wCurEnemyLevel], a
 	ld a, [wEnemyMonSpecies]
@@ -4778,10 +4497,8 @@ INCLUDE "data/battle/critical_hit_moves.asm"
 ; function to determine if Counter hits and if so, how much damage it does
 HandleCounterMove:
 ; The variables checked by Counter are updated whenever the cursor points to a new move in the battle selection menu.
-; This is irrelevant for the opponent's side outside of link battles, since the move selection is controlled by the AI.
 ; However, in the scenario where the player switches out and the opponent uses Counter,
 ; the outcome may be affected by the player's actions in the move selection menu prior to switching the Pokemon.
-; This might also lead to desync glitches in link battles.
 
 	ldh a, [hWhoseTurn] ; whose turn
 	and a
@@ -5657,16 +5374,6 @@ ExecuteEnemyMove:
 	jp z, ExecuteEnemyMoveDone
 	call PrintGhostText
 	jp z, ExecuteEnemyMoveDone
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr nz, .executeEnemyMove
-	ld b, $1
-	ld a, [wSerialExchangeNybbleReceiveData]
-	cp LINKBATTLE_STRUGGLE
-	jr z, .executeEnemyMove
-	cp 4
-	ret nc
-.executeEnemyMove
 	xor a
 	ld [wMoveMissed], a
 	ld [wMoveDidntMiss], a
@@ -6184,9 +5891,6 @@ GetCurrentMove:
 	jp CopyToStringBuffer
 
 LoadEnemyMonData:
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jp z, LoadEnemyMonFromParty
 	ld a, [wEnemyMonSpecies2]
 	ld [wEnemyMonSpecies], a
 	ld [wCurSpecies], a
@@ -6340,9 +6044,6 @@ LoadEnemyMonData:
 	jp ApplyEnemyTrainerStatusStats
 
 LoadEnemyMonForSendOut:
-	ld a, [wLinkState]
-	and a
-	jp nz, LoadEnemyMonData
 	ld a, [wExtendedTrainerParty]
 	and a
 	jp z, LoadEnemyMonData
@@ -6657,9 +6358,6 @@ CalculateModifiedStat:
 	ret
 
 ApplyBadgeStatBoosts:
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	ret z ; return if link battle
 	ld a, [wObtainedBadges]
 	ld b, a
 	ld hl, wBattleMonAttack
@@ -6750,63 +6448,9 @@ PrintEmptyString:
 
 
 BattleRandom:
-; Link battles use a shared PRNG.
-
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jp nz, Random
-
-	push hl
-	push bc
-	ld a, [wLinkBattleRandomNumberListIndex]
-	ld c, a
-	ld b, 0
-	ld hl, wLinkBattleRandomNumberList
-	add hl, bc
-	inc a
-	ld [wLinkBattleRandomNumberListIndex], a
-	cp SERIAL_RNS_LENGTH - 1
-	ld a, [hl]
-	pop bc
-	pop hl
-	vc_hook Unknown_BattleRandom_ret_c
-	vc_patch BattleRandom_ret
-IF DEF(_RED_VC) || DEF(_BLUE_VC)
-	ret
-ELSE
-	ret c
-ENDC
-	vc_patch_end
-
-; if we picked the last seed, we need to recalculate the nine seeds
-	push hl
-	push bc
-	push af
-
-; point to seed 0 so we pick the first number the next time
-	xor a
-	ld [wLinkBattleRandomNumberListIndex], a
-
-	ld hl, wLinkBattleRandomNumberList
-	ld b, SERIAL_RNS_LENGTH - 1
-.loop
-	ld a, [hl]
-	ld c, a
-; multiply by 5
-	add a
-	add a
-	add c
-; add 1
-	inc a
-	ld [hli], a
-	dec b
-	jr nz, .loop
-
-	pop af
-	pop bc
-	pop hl
-	ret
-
+	; Preserve the carry input used by the single-player random routine.
+	scf
+	jp Random
 
 HandleExplodingAnimation:
 	ldh a, [hWhoseTurn]
@@ -6843,9 +6487,7 @@ HandleExplodingAnimation:
 ; fallthrough
 PlayMoveAnimation:
 	ld [wAnimationID], a
-	vc_hook_red Reduce_move_anim_flashing_Confusion
 	call Delay3
-	vc_hook_red Reduce_move_anim_flashing_Psychic
 	predef_jump MoveAnimation
 
 InitBattle::
@@ -6996,17 +6638,11 @@ _LoadTrainerPic:
 	ld e, a
 	ld a, [wTrainerPicPointer + 1]
 	ld d, a ; de contains pointer to trainer pic
-	ld a, [wLinkState]
-	and a
-	jr nz, .useRed
 	ld a, [wTrainerClass]
 	cp PROF_OAK ; first trainer class in "Trainer Pics 2"
 	ld a, BANK("Trainer Pics 2")
 	jr nc, .loadSprite
 	ld a, BANK("Trainer Pics 1")
-	jr .loadSprite
-.useRed
-	ld a, BANK(RedPicFront)
 .loadSprite
 	call UncompressSpriteFromDE
 	ld de, vFrontPic

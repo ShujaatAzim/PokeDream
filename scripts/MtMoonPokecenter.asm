@@ -1,5 +1,4 @@
 MtMoonPokecenter_Script:
-	call Serial_TryEstablishingExternallyClockedConnection
 	jp EnableAutoTextBoxDrawing
 
 MtMoonPokecenter_TextPointers:
@@ -191,4 +190,5 @@ MtMoonPokecenterClipboardText:
 	text_end
 
 MtMoonPokecenterLinkReceptionistText:
-	script_cable_club_receptionist
+	text_far _TradingRoomClosedText
+	text_end

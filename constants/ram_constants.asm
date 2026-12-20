@@ -80,8 +80,7 @@ DEF NUM_BADGES EQU const_value
 
 ; wStatusFlags3
 	const_def
-	const BIT_INIT_TRADE_CENTER_FACING ; 0
-	const_skip 2                       ; 1-2 ; unused
+	const_skip 3                       ; 0-2 unused
 	const BIT_WARP_FROM_CUR_SCRIPT     ; 3
 	const BIT_ON_DUNGEON_WARP          ; 4
 	const BIT_NO_NPC_FACE_PLAYER       ; 5
@@ -96,7 +95,7 @@ DEF NUM_BADGES EQU const_value
 	const BIT_GOT_STARTER             ; 3
 	const BIT_NO_BATTLES              ; 4
 	const BIT_BATTLE_OVER_OR_BLACKOUT ; 5
-	const BIT_LINK_CONNECTED          ; 6
+	const_skip                        ; 6 unused
 	const BIT_INIT_SCRIPTED_MOVEMENT  ; 7
 
 ; wStatusFlags5

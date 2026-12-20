@@ -3,9 +3,6 @@ AIIsLocalTrainer:
 	ld a, [wIsInBattle]
 	cp 2
 	jr nz, .no
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr z, .no
 	xor a
 	ret
 .no

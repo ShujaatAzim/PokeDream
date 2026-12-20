@@ -43,10 +43,6 @@ CalcStat::
 	homecall _CalcStat
 	ret
 
-AddEnemyMonToPlayerParty::
-	homecall_sf _AddEnemyMonToPlayerParty
-	ret
-
 MoveMon::
 	homecall_sf _MoveMon
 	ret

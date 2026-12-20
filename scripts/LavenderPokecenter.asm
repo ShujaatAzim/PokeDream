@@ -1,5 +1,4 @@
 LavenderPokecenter_Script:
-	call Serial_TryEstablishingExternallyClockedConnection
 	jp EnableAutoTextBoxDrawing
 
 LavenderPokecenter_TextPointers:
@@ -10,7 +9,8 @@ LavenderPokecenter_TextPointers:
 	dw_const LavenderPokecenterLinkReceptionistText, TEXT_LAVENDERPOKECENTER_LINK_RECEPTIONIST
 
 LavenderPokecenterLinkReceptionistText:
-	script_cable_club_receptionist
+	text_far _TradingRoomClosedText
+	text_end
 
 LavenderPokecenterNurseText:
 	script_pokecenter_nurse

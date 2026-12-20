@@ -70,7 +70,7 @@ DEF rLCDC_DEFAULT EQU (1 << rLCDC_ENABLE) | (1 << rLCDC_WINDOW_TILEMAP) | (1 << 
 	ldh [hSCX], a
 	ldh [hSCY], a
 	ldh [rIF], a
-	ld a, 1 << VBLANK + 1 << TIMER + 1 << SERIAL
+	ld a, 1 << VBLANK + 1 << TIMER
 	ldh [rIE], a
 
 	ld a, 144 ; move the window off-screen
@@ -78,9 +78,6 @@ DEF rLCDC_DEFAULT EQU (1 << rLCDC_ENABLE) | (1 << rLCDC_WINDOW_TILEMAP) | (1 << 
 	ldh [rWY], a
 	ld a, 7
 	ldh [rWX], a
-
-	ld a, CONNECTION_NOT_ESTABLISHED
-	ldh [hSerialConnectionStatus], a
 
 	ld h, HIGH(vBGMap0)
 	call ClearBgMap

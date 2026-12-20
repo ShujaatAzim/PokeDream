@@ -124,7 +124,7 @@ InGameTrade_DoTrade:
 	ld c, a
 	ld b, FLAG_SET
 	predef FlagActionPredef
-	ld hl, ConnectCableText
+	ld hl, MakeTradeText
 	call PrintText
 	ld a, [wWhichPokemon]
 	push af
@@ -132,7 +132,7 @@ InGameTrade_DoTrade:
 	push af
 	call LoadHpBarAndStatusTilePatterns
 	call InGameTrade_PrepareTradeData
-	predef InternalClockTradeAnim
+	predef NPCTradeAnimation
 	pop af
 	ld [wCurEnemyLevel], a
 	pop af
@@ -147,7 +147,6 @@ InGameTrade_DoTrade:
 	ld [wMonDataLocation], a
 	call AddPartyMon
 	call InGameTrade_CopyDataToReceivedMon
-	callfar InGameTrade_CheckForTradeEvo
 	call ClearScreen
 	call InGameTrade_RestoreScreen
 	farcall RedrawMapView
@@ -187,7 +186,7 @@ InGameTrade_PrepareTradeData:
 	ld hl, InGameTrade_TrainerString
 	ld de, wTradedEnemyMonOT
 	call InGameTrade_CopyData
-	ld de, wLinkEnemyTrainerName
+	ld de, wTradePartnerName
 	call InGameTrade_CopyData
 	ld hl, wPartyMon1OTID
 	ld bc, wPartyMon2 - wPartyMon1
@@ -277,8 +276,8 @@ TradeTextPointers3:
 	dw AfterTrade3Text
 	assert_table_length NUM_TRADE_TEXTS
 
-ConnectCableText:
-	text_far _ConnectCableText
+MakeTradeText:
+	text_far _MakeTradeText
 	text_end
 
 TradedForText:

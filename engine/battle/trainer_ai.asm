@@ -728,9 +728,6 @@ AIExecuteTrainerAction:
 	ld a, [wIsInBattle]
 	cp 2
 	jr nz, .move
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	jr z, .move
 	ld a, [wAIAction]
 	cp AI_SWITCH_ACTION
 	jp z, SwitchEnemyMon
@@ -881,10 +878,6 @@ SwitchEnemyMon:
 	callfar EnemySendOut
 	xor a
 	ld [wFirstMonsNotOutYet], a
-
-	ld a, [wLinkState]
-	cp LINK_STATE_BATTLING
-	ret z
 	scf
 	ret
 

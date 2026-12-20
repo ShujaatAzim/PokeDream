@@ -265,7 +265,7 @@ HandleDownArrowBlinkTiming::
 
 ; The following code either enables or disables the automatic drawing of
 ; text boxes by DisplayTextID. Both functions cause DisplayTextID to wait
-; for a button press after displaying text (unless [wEnteringCableClub] is set).
+; for a button press after displaying text.
 
 EnableAutoTextBoxDrawing::
 	xor a

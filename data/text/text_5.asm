@@ -1,13 +1,3 @@
-_CableClubNPCPleaseComeAgainText::
-	text "Please come again!"
-	done
-
-_CableClubNPCMakingPreparationsText::
-	text "We're making"
-	line "preparations."
-	cont "Please wait."
-	done
-
 _UsedStrengthText::
 	text_ram wNameBuffer
 	text " used"
@@ -60,11 +50,6 @@ _NotHealthyEnoughText::
 _NewBadgeRequiredText::
 	text "No! A new BADGE"
 	line "is required."
-	prompt
-
-_CannotUseItemsHereText::
-	text "You can't use items"
-	line "here."
 	prompt
 
 _CannotGetOffHereText::

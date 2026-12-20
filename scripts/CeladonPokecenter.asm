@@ -1,5 +1,4 @@
 CeladonPokecenter_Script:
-	call Serial_TryEstablishingExternallyClockedConnection
 	jp EnableAutoTextBoxDrawing
 
 CeladonPokecenter_TextPointers:
@@ -10,7 +9,8 @@ CeladonPokecenter_TextPointers:
 	dw_const CeladonPokecenterLinkReceptionistText, TEXT_CELADONPOKECENTER_LINK_RECEPTIONIST
 
 CeladonPokecenterLinkReceptionistText:
-	script_cable_club_receptionist
+	text_far _TradingRoomClosedText
+	text_end
 
 CeladonPokecenterNurseText:
 	script_pokecenter_nurse

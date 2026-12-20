@@ -1,5 +1,4 @@
 FuchsiaPokecenter_Script:
-	call Serial_TryEstablishingExternallyClockedConnection
 	jp EnableAutoTextBoxDrawing
 
 FuchsiaPokecenter_TextPointers:
@@ -21,4 +20,5 @@ FuchsiaPokecenterCooltrainerFText:
 	text_end
 
 FuchsiaPokecenterLinkReceptionistText:
-	script_cable_club_receptionist
+	text_far _TradingRoomClosedText
+	text_end

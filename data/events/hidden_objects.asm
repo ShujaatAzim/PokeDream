@@ -28,8 +28,6 @@ HiddenObjectMaps:
 	db SAFFRON_GYM
 	db MT_MOON_POKECENTER
 	db ROCK_TUNNEL_POKECENTER
-	db TRADE_CENTER
-	db COLOSSEUM
 	db VIRIDIAN_FOREST
 	db MT_MOON_B2F
 	db INDIGO_PLATEAU
@@ -117,8 +115,6 @@ HiddenObjectPointers:
 	dw SaffronGymHiddenObjects
 	dw MtMoonPokecenterHiddenObjects
 	dw RockTunnelPokecenterHiddenObjects
-	dw TradeCenterHiddenObjects
-	dw ColosseumHiddenObjects
 	dw ViridianForestHiddenObjects
 	dw MtMoon3HiddenObjects
 	dw IndigoPlateauHiddenObjects
@@ -193,16 +189,6 @@ ENDM
 ; from interacting with them in any direction.
 DEF ANY_FACING EQU $d0
 
-TradeCenterHiddenObjects:
-	hidden_object  5,  4, ANY_FACING, CableClubRightGameboy
-	hidden_object  4,  4, ANY_FACING, CableClubLeftGameboy
-	db -1 ; end
-
-ColosseumHiddenObjects:
-	hidden_object  5,  4, ANY_FACING, CableClubRightGameboy
-	hidden_object  4,  4, ANY_FACING, CableClubLeftGameboy
-	db -1 ; end
-
 RedsHouse2FHiddenObjects:
 	hidden_object  0,  1, SPRITE_FACING_UP, OpenRedsPC
 	hidden_object  3,  5, ANY_FACING, PrintRedSNESText
@@ -231,7 +217,7 @@ ViridianMartHiddenObjects:
 
 ViridianSchoolHiddenObjects:
 	hidden_text_predef  3,  4, ViridianSchoolNotebook, PrintNotebookText
-	hidden_text_predef  3,  0, ViridianSchoolBlackboard, PrintBlackboardLinkCableText
+	hidden_text_predef  3,  0, ViridianSchoolBlackboard, PrintSchoolBlackboardText
 	db -1 ; end
 
 ViridianGymHiddenObjects:
@@ -587,8 +573,8 @@ LavenderHouse1HiddenObjects:
 	db -1 ; end
 
 CeladonMansion5HiddenObjects:
-	hidden_text_predef  3,  0, LinkCableHelp, PrintBlackboardLinkCableText
-	hidden_text_predef  4,  0, LinkCableHelp, PrintBlackboardLinkCableText
+	hidden_text_predef  3,  0, SchoolTrainerTip, PrintSchoolBlackboardText
+	hidden_text_predef  4,  0, SchoolTrainerTip, PrintSchoolBlackboardText
 	hidden_text_predef  3,  4, TMNotebook, PrintNotebookText
 	db -1 ; end
 

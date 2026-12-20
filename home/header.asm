@@ -60,7 +60,7 @@ SECTION "timer", ROM0[$0050]
 	ds $58 - @, 0 ; unused
 
 SECTION "serial", ROM0[$0058]
-	jp Serial
+	reti
 
 	ds $60 - @, 0 ; unused
 

@@ -84,7 +84,6 @@ DEF HOF_TEAM_CAPACITY EQU 50
 	const_def 1
 	const EVOLVE_LEVEL ; 1
 	const EVOLVE_ITEM  ; 2
-	const EVOLVE_TRADE ; 3
 
 
 ; wMonHGrowthRate values

@@ -254,14 +254,7 @@ DisplayTwoOptionMenu:
 	ld d, h
 	pop hl
 	push de
-	ld a, [wTwoOptionMenuID]
-	cp TRADE_CANCEL_MENU
-	jr nz, .notTradeCancelMenu
-	call CableClub_TextBoxBorder
-	jr .afterTextBoxBorder
-.notTradeCancelMenu
 	call TextBoxBorder
-.afterTextBoxBorder
 	call UpdateSprites
 	pop hl
 	ld a, [hli]

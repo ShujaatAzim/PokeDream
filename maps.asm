@@ -570,19 +570,6 @@ INCLUDE "data/maps/objects/SafariZoneSecretHouse.asm"
 SafariZoneSecretHouse_Blocks: INCBIN "maps/SafariZoneSecretHouse.blk"
 
 
-SECTION "Maps 9", ROMX
-
-INCLUDE "data/maps/headers/TradeCenter.asm"
-INCLUDE "scripts/TradeCenter.asm"
-INCLUDE "data/maps/objects/TradeCenter.asm"
-TradeCenter_Blocks: INCBIN "maps/TradeCenter.blk"
-
-INCLUDE "data/maps/headers/Colosseum.asm"
-INCLUDE "scripts/Colosseum.asm"
-INCLUDE "data/maps/objects/Colosseum.asm"
-Colosseum_Blocks: INCBIN "maps/Colosseum.blk"
-
-
 SECTION "Maps 10", ROMX
 
 INCLUDE "data/maps/headers/Route22.asm"

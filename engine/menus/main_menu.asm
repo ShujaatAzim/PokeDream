@@ -13,16 +13,13 @@ MainMenu:
 .mainMenuLoop
 	ld c, 20
 	call DelayFrames
-	xor a ; LINK_STATE_NONE
-	ld [wLinkState], a
+	xor a
 	ld hl, wPartyAndBillsPCSavedMenuItem
 	ld [hli], a
 	ld [hli], a
 	ld [hli], a
 	ld [hl], a
 	ld [wDefaultMap], a
-	ld hl, wStatusFlags4
-	res BIT_LINK_CONNECTED, [hl]
 	call ClearScreen
 	call RunDefaultPaletteCommand
 	call LoadTextBoxTilePatterns
@@ -105,6 +102,7 @@ MainMenu:
 	jp nz, .mainMenuLoop
 	jr .inputLoop
 .pressedA
+	call RestoreRetiredCableClubSave
 	call GBPalWhiteOutWithDelay3
 	call ClearScreen
 	ld a, PLAYER_DIR_DOWN
@@ -131,186 +129,6 @@ InitOptions:
 	ld [wOptions], a
 	ret
 
-LinkMenu:
-	xor a
-	ld [wLetterPrintingDelayFlags], a
-	ld hl, wStatusFlags4
-	set BIT_LINK_CONNECTED, [hl]
-	ld hl, LinkMenuEmptyText
-	call PrintText
-	call SaveScreenTilesToBuffer1
-	ld hl, WhereWouldYouLikeText
-	call PrintText
-	hlcoord 5, 5
-	ld b, $6
-	ld c, $d
-	call TextBoxBorder
-	call UpdateSprites
-	hlcoord 7, 7
-	ld de, CableClubOptionsText
-	call PlaceString
-	xor a
-	ld [wUnusedLinkMenuByte], a
-	ld [wCableClubDestinationMap], a
-	ld hl, wTopMenuItemY
-	ld a, 7
-	ld [hli], a
-	ASSERT wTopMenuItemY + 1 == wTopMenuItemX
-	ld a, 6
-	ld [hli], a
-	ASSERT wTopMenuItemX + 1 == wCurrentMenuItem
-	xor a
-	ld [hli], a
-	inc hl
-	ASSERT wCurrentMenuItem + 2 == wMaxMenuItem
-	ld a, 2
-	ld [hli], a
-	ASSERT wMaxMenuItem + 1 == wMenuWatchedKeys
-	ASSERT 2 + 1 == A_BUTTON | B_BUTTON
-	inc a
-	ld [hli], a
-	ASSERT wMenuWatchedKeys + 1 == wLastMenuItem
-	xor a
-	ld [hl], a
-.waitForInputLoop
-	call HandleMenuInput
-	and A_BUTTON | B_BUTTON
-	add a
-	add a
-	ld b, a
-	ld a, [wCurrentMenuItem]
-	add b
-	add $d0
-	ld [wLinkMenuSelectionSendBuffer], a
-	ld [wLinkMenuSelectionSendBuffer + 1], a
-.exchangeMenuSelectionLoop
-	call Serial_ExchangeLinkMenuSelection
-	ld a, [wLinkMenuSelectionReceiveBuffer]
-	ld b, a
-	and $f0
-	cp $d0
-	jr z, .checkEnemyMenuSelection
-	ld a, [wLinkMenuSelectionReceiveBuffer + 1]
-	ld b, a
-	and $f0
-	cp $d0
-	jr nz, .exchangeMenuSelectionLoop
-.checkEnemyMenuSelection
-	ld a, b
-	and $c ; did the enemy press A or B?
-	jr nz, .enemyPressedAOrB
-; the enemy didn't press A or B
-	ld a, [wLinkMenuSelectionSendBuffer]
-	and $c ; did the player press A or B?
-	jr z, .waitForInputLoop ; if neither the player nor the enemy pressed A or B, try again
-	jr .doneChoosingMenuSelection ; if the player pressed A or B but the enemy didn't, use the player's selection
-.enemyPressedAOrB
-	ld a, [wLinkMenuSelectionSendBuffer]
-	and $c ; did the player press A or B?
-	jr z, .useEnemyMenuSelection ; if the enemy pressed A or B but the player didn't, use the enemy's selection
-; the enemy and the player both pressed A or B
-; The gameboy that is clocking the connection wins.
-	ldh a, [hSerialConnectionStatus]
-	cp USING_INTERNAL_CLOCK
-	jr z, .doneChoosingMenuSelection
-.useEnemyMenuSelection
-	ld a, b
-	ld [wLinkMenuSelectionSendBuffer], a
-	and $3
-	ld [wCurrentMenuItem], a
-.doneChoosingMenuSelection
-	ldh a, [hSerialConnectionStatus]
-	cp USING_INTERNAL_CLOCK
-	jr nz, .skipStartingTransfer
-	call DelayFrame
-	call DelayFrame
-	ld a, START_TRANSFER_INTERNAL_CLOCK
-	ldh [rSC], a
-.skipStartingTransfer
-	ld b, " "
-	ld c, " "
-	ld d, "▷"
-	ld a, [wLinkMenuSelectionSendBuffer]
-	and B_BUTTON << 2 ; was B button pressed?
-	jr nz, .updateCursorPosition
-; A button was pressed
-	ld a, [wCurrentMenuItem]
-	cp $2
-	jr z, .updateCursorPosition
-	ld c, d
-	ld d, b
-	dec a
-	jr z, .updateCursorPosition
-	ld b, c
-	ld c, d
-.updateCursorPosition
-	ld a, b
-	ldcoord_a 6, 7
-	ld a, c
-	ldcoord_a 6, 9
-	ld a, d
-	ldcoord_a 6, 11
-	ld c, 40
-	call DelayFrames
-	call LoadScreenTilesFromBuffer1
-	ld a, [wLinkMenuSelectionSendBuffer]
-	and B_BUTTON << 2 ; was B button pressed?
-	jr nz, .choseCancel ; cancel if B pressed
-	ld a, [wCurrentMenuItem]
-	cp $2
-	jr z, .choseCancel
-	xor a
-	ld [wWalkBikeSurfState], a ; start walking
-	ld a, [wCurrentMenuItem]
-	and a
-	ld a, COLOSSEUM
-	jr nz, .next
-	ld a, TRADE_CENTER
-.next
-	ld [wCableClubDestinationMap], a
-	ld hl, PleaseWaitText
-	call PrintText
-	ld c, 50
-	call DelayFrames
-	ld hl, wStatusFlags6
-	res BIT_DEBUG_MODE, [hl]
-	ld a, [wDefaultMap]
-	ld [wDestinationMap], a
-	call PrepareForSpecialWarp
-	ld c, 20
-	call DelayFrames
-	xor a
-	ld [wMenuJoypadPollCount], a
-	ld [wSerialExchangeNybbleSendData], a
-	inc a ; LINK_STATE_IN_CABLE_CLUB
-	ld [wLinkState], a
-	ld [wEnteringCableClub], a
-	jr SpecialEnterMap
-.choseCancel
-	xor a
-	ld [wMenuJoypadPollCount], a
-	vc_hook Wireless_net_stop
-	call Delay3
-	call CloseLinkConnection
-	ld hl, LinkCanceledText
-	vc_hook Wireless_net_end
-	call PrintText
-	ld hl, wStatusFlags4
-	res BIT_LINK_CONNECTED, [hl]
-	ret
-
-WhereWouldYouLikeText:
-	text_far _WhereWouldYouLikeText
-	text_end
-
-PleaseWaitText:
-	text_far _PleaseWaitText
-	text_end
-
-LinkCanceledText:
-	text_far _LinkCanceledText
-	text_end
-
 StartNewGame:
 	ld hl, wStatusFlags6
 	; Ensure debug mode is not used when starting a regular new game.
@@ -329,15 +147,11 @@ SpecialEnterMap::
 	ldh [hJoyPressed], a
 	ldh [hJoyHeld], a
 	ldh [hJoy5], a
-	ld [wCableClubDestinationMap], a
 	ld hl, wStatusFlags6
 	set BIT_GAME_TIMER_COUNTING, [hl]
 	call ResetPlayerSpriteData
 	ld c, 20
 	call DelayFrames
-	ld a, [wEnteringCableClub]
-	and a
-	ret nz
 	jp EnterMap
 
 ContinueText:
@@ -348,11 +162,6 @@ ContinueText:
 NewGameText:
 	db   "NEW GAME"
 	next "OPTION@"
-
-CableClubOptionsText:
-	db   "TRADE CENTER"
-	next "COLOSSEUM"
-	next "CANCEL@"
 
 DisplayContinueGameInfo:
 	xor a

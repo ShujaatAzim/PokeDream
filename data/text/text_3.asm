@@ -320,11 +320,3 @@ _DreamWasEatenText::
 	text "<TARGET>'s"
 	line "dream was eaten!"
 	prompt
-
-_TradeCenterOpponentText::
-	text "!"
-	done
-
-_ColosseumOpponentText::
-	text "!"
-	done

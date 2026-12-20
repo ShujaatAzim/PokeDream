@@ -68,7 +68,7 @@ RedisplayStartMenu::
 	cp 3
 	jp z, StartMenu_TrainerInfo
 	cp 4
-	jp z, StartMenu_SaveReset
+	jp z, StartMenu_Save
 	cp 5
 	jp z, StartMenu_Option
 	cp 6

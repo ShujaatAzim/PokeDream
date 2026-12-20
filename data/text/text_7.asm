@@ -53,9 +53,9 @@ _AlreadyKnowsText::
 	text "!"
 	prompt
 
-_ConnectCableText::
-	text "Okay, connect the"
-	line "cable like so!"
+_MakeTradeText::
+	text "All right, let's"
+	line "make the trade!"
 	prompt
 
 _TradedForText::

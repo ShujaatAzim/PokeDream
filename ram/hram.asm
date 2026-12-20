@@ -184,15 +184,6 @@ hDivideBCDBuffer::
 
 	ds 1
 
-hSerialReceivedNewData:: db
-; $01 = using external clock
-; $02 = using internal clock
-; $ff = establishing connection
-hSerialConnectionStatus:: db
-hSerialIgnoringInitialData:: db
-hSerialSendData:: db
-hSerialReceiveData:: db
-
 ; these values are copied to rSCX, rSCY, and rWY during V-blank
 hSCX:: db
 hSCY:: db
