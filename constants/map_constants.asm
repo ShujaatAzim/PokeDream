@@ -15,6 +15,8 @@ ENDM
 ; - WildDataPointers (see data/wild/grass_water.asm)
 ; Each map also has associated data in maps.asm.
 ; Order: towns/cities, then routes, then indoor/dungeon maps
+; "Available for reuse" marks indoor slots with no known special references.
+; Replace the indexed map table entries when assigning a slot.
 	const_def
 	map_const PALLET_TOWN,                   19, 12 ; $00
 	map_const VIRIDIAN_CITY,                 20, 18 ; $01
@@ -28,7 +30,7 @@ ENDM
 	map_const INDIGO_PLATEAU,                10,  9 ; $09
 	map_const SAFFRON_CITY,                  20, 18 ; $0A
 DEF NUM_CITY_MAPS EQU const_value
-	map_const UNUSED_MAP_0B,                  0,  0 ; $0B
+	map_const UNUSED_MAP_0B,                  0,  0 ; $0B outdoor slot; review sprite set and Town Map
 DEF FIRST_ROUTE_MAP EQU const_value
 	map_const ROUTE_1,                       19, 18 ; $0C
 	map_const ROUTE_2,                       10, 36 ; $0D
@@ -124,19 +126,19 @@ DEF FIRST_INDOOR_MAP EQU const_value
 	map_const SS_ANNE_1F_ROOMS,              12,  8 ; $66
 	map_const SS_ANNE_2F_ROOMS,              12,  8 ; $67
 	map_const SS_ANNE_B1F_ROOMS,             12,  8 ; $68
-	map_const UNUSED_MAP_69,                  0,  0 ; $69
-	map_const UNUSED_MAP_6A,                  0,  0 ; $6A
-	map_const UNUSED_MAP_6B,                  0,  0 ; $6B
+	map_const UNUSED_MAP_69,                  0,  0 ; $69 available for reuse
+	map_const UNUSED_MAP_6A,                  0,  0 ; $6A available for reuse
+	map_const UNUSED_MAP_6B,                  0,  0 ; $6B available for reuse
 	map_const VICTORY_ROAD_1F,               10,  9 ; $6C
-	map_const UNUSED_MAP_6D,                  0,  0 ; $6D
-	map_const UNUSED_MAP_6E,                  0,  0 ; $6E
-	map_const UNUSED_MAP_6F,                  0,  0 ; $6F
-	map_const UNUSED_MAP_70,                  0,  0 ; $70
+	map_const UNUSED_MAP_6D,                  0,  0 ; $6D available for reuse
+	map_const UNUSED_MAP_6E,                  0,  0 ; $6E available for reuse
+	map_const UNUSED_MAP_6F,                  0,  0 ; $6F clear legacy hidden item before reuse
+	map_const UNUSED_MAP_70,                  0,  0 ; $70 available for reuse
 	map_const LANCES_ROOM,                   13, 13 ; $71
-	map_const UNUSED_MAP_72,                  0,  0 ; $72
-	map_const UNUSED_MAP_73,                  0,  0 ; $73
-	map_const UNUSED_MAP_74,                  0,  0 ; $74
-	map_const UNUSED_MAP_75,                  0,  0 ; $75
+	map_const UNUSED_MAP_72,                  0,  0 ; $72 available for reuse
+	map_const UNUSED_MAP_73,                  0,  0 ; $73 available for reuse
+	map_const UNUSED_MAP_74,                  0,  0 ; $74 available for reuse
+	map_const UNUSED_MAP_75,                  0,  0 ; $75 available for reuse
 	map_const HALL_OF_FAME,                   5,  4 ; $76
 	map_const UNDERGROUND_PATH_NORTH_SOUTH,   4, 24 ; $77 ; UndergroundPathNorthSouth.blk is actually 4x23
 	map_const CHAMPIONS_ROOM,                 4,  4 ; $78
@@ -223,9 +225,9 @@ DEF FIRST_INDOOR_MAP EQU const_value
 	map_const ROCKET_HIDEOUT_B3F,            15, 14 ; $C9
 	map_const ROCKET_HIDEOUT_B4F,            15, 12 ; $CA
 	map_const ROCKET_HIDEOUT_ELEVATOR,        3,  4 ; $CB
-	map_const UNUSED_MAP_CC,                  0,  0 ; $CC
-	map_const UNUSED_MAP_CD,                  0,  0 ; $CD
-	map_const UNUSED_MAP_CE,                  0,  0 ; $CE
+	map_const UNUSED_MAP_CC,                  0,  0 ; $CC available for reuse
+	map_const UNUSED_MAP_CD,                  0,  0 ; $CD available for reuse
+	map_const UNUSED_MAP_CE,                  0,  0 ; $CE update Rocket HQ Town Map entry before reuse
 	map_const SILPH_CO_2F,                   15,  9 ; $CF
 	map_const SILPH_CO_3F,                   15,  9 ; $D0
 	map_const SILPH_CO_4F,                   15,  9 ; $D1
@@ -250,28 +252,29 @@ DEF FIRST_INDOOR_MAP EQU const_value
 	map_const CERULEAN_CAVE_1F,              15,  9 ; $E4
 	map_const NAME_RATERS_HOUSE,              4,  4 ; $E5
 	map_const CERULEAN_BADGE_HOUSE,           4,  4 ; $E6
-	map_const UNUSED_MAP_E7,                  0,  0 ; $E7
+	map_const UNUSED_MAP_E7,                  0,  0 ; $E7 available for reuse
 	map_const ROCK_TUNNEL_B1F,               20, 18 ; $E8
 	map_const SILPH_CO_9F,                   13,  9 ; $E9
 	map_const SILPH_CO_10F,                   8,  9 ; $EA
 	map_const SILPH_CO_11F,                   9,  9 ; $EB
 	map_const SILPH_CO_ELEVATOR,              2,  2 ; $EC
-	map_const UNUSED_MAP_ED,                  0,  0 ; $ED
-	map_const UNUSED_MAP_EE,                  0,  0 ; $EE
-	map_const RETIRED_TRADE_CENTER,           0,  0 ; $EF
-	map_const RETIRED_COLOSSEUM,              0,  0 ; $F0
-	map_const UNUSED_MAP_F1,                  0,  0 ; $F1
-	map_const UNUSED_MAP_F2,                  0,  0 ; $F2
-	map_const UNUSED_MAP_F3,                  0,  0 ; $F3
-	map_const UNUSED_MAP_F4,                  0,  0 ; $F4
+	map_const UNUSED_MAP_ED,                  0,  0 ; $ED update Silph Co. elevator fallback warps before reuse
+	map_const UNUSED_MAP_EE,                  0,  0 ; $EE available for reuse
+	map_const RETIRED_TRADE_CENTER,           0,  0 ; $EF reserved for old-save migration
+	map_const RETIRED_COLOSSEUM,              0,  0 ; $F0 reserved for old-save migration
+	map_const UNUSED_MAP_F1,                  0,  0 ; $F1 available for reuse
+	map_const UNUSED_MAP_F2,                  0,  0 ; $F2 available for reuse
+	map_const UNUSED_MAP_F3,                  0,  0 ; $F3 available for reuse
+	map_const UNUSED_MAP_F4,                  0,  0 ; $F4 clear stale hide/show entry before reuse
 	map_const LORELEIS_ROOM,                  5,  6 ; $F5
 	map_const BRUNOS_ROOM,                    5,  6 ; $F6
 	map_const AGATHAS_ROOM,                   5,  6 ; $F7
-	map_const OAKS_RESEARCH_RANCH,					 15, 14 ; $F9
-	map_const PALLET_RANCH_GATE,							5,	4 ; $FA
-	map_const PALLET_TOWN_HOUSES,						 21,  4 ; $FB
-	map_const PALLET_MART,										4,  4 ; $FC
-	map_const ROUTE_1_CAVE,									 16,  8 ; $FD
+	map_const OAKS_RESEARCH_RANCH,					 15, 14 ; $F8
+	map_const PALLET_RANCH_GATE,							5,	4 ; $F9
+	map_const PALLET_TOWN_HOUSES,						 21,  4 ; $FA
+	map_const PALLET_MART,										4,  4 ; $FB
+	map_const ROUTE_1_CAVE,									 16,  8 ; $FC
+; $FD and $FE can be appended with matching map table entries.
 DEF NUM_MAPS EQU const_value
 
 ; Indoor maps, such as houses, use this as the Map ID in their exit warps

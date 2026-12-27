@@ -72,10 +72,13 @@ ROMX $9
 	"Trainer AI Policy"
 ROMX $A
 	"Battle Engine 4"
+	"Tilesets 5"
 ROMX $B
 	"Battle Engine 5"
+	"Trainer Pics 2"
 ROMX $C
 	"Battle Engine 6"
+	"Evolutions and Learnsets"
 ROMX $D
 	"Slot Machines"
 ROMX $E
@@ -194,7 +197,6 @@ ROMX $35
 	"Pics 7"
 ROMX $36
 	"Trainer Pics 1"
-	"Trainer Pics 2"
 ROMX $37
 	"NPC Sprites 2"
 WRAM0

@@ -78,10 +78,11 @@ YoungsterData:
 	db 17, RATTATA, RATTATA, RATICATE, 0
 	db 18, NIDORAN_M, NIDORINO, 0
 ; Route 1
-	trainer_party
+	trainer_party ; coords (27, 4)
 		trainer_name "JOEY"
-		mon 4, PIDGEY
-		mon 4, WEEDLE
+		mon 3, PIDGEY
+		mon 4, MANKEY
+		mon 5, BULBASAUR
 	end_trainer_party
 
 BugCatcherData:
@@ -107,7 +108,7 @@ BugCatcherData:
 	db 19, BEEDRILL, BEEDRILL, 0
 	db 20, CATERPIE, WEEDLE, VENONAT, 0
 ; Route 1
-	trainer_party
+	trainer_party ; coords (15, 6)
 		trainer_name "BENNY"
 		mon 6, CATERPIE
 			moves POISON_STING, STRING_SHOT
